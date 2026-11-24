@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: ehealth
+
+  # Read DB_PASSWORD from the .env file, so the password lives in one place only
+  config:
+    import: optional:file:.env[.properties]
+
+  datasource:
+    url: jdbc:postgresql://localhost:5433/ehealth
+    username: ehealth
+    password: ${DB_PASSWORD}
+
+  jpa:
+    # Release the database connection as soon as each query finishes,
+    # instead of holding it for the whole web request
+    open-in-view: false
+    hibernate:
+      # Flyway owns the table structure; Hibernate only checks it matches our code
+      ddl-auto: validate
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health
