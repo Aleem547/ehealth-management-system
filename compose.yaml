@@ -4,6 +4,7 @@ services:
     # We'll need pgvector in Phase 4 for the AI search, so we start with it now.
     image: pgvector/pgvector:pg17
     container_name: ehealth-db
+    restart: unless-stopped
     environment:
       POSTGRES_DB: ehealth
       POSTGRES_USER: ehealth
