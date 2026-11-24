@@ -19,6 +19,12 @@ spring:
       # Flyway owns the table structure; Hibernate only checks it matches our code
       ddl-auto: validate
 
+  data:
+    web:
+      pageable:
+        # Nobody can request 100,000 rows in one go
+        max-page-size: 100
+
 management:
   endpoints:
     web:

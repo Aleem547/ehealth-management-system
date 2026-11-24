@@ -1,5 +1,7 @@
 package com.aleem.ehealth.patient;
 
+import com.fasterxml.jackson.annotation.JsonValue;
+
 public enum BloodGroup {
     A_POSITIVE("A+"), A_NEGATIVE("A-"),
     B_POSITIVE("B+"), B_NEGATIVE("B-"),
@@ -12,6 +14,8 @@ public enum BloodGroup {
         this.label = label;
     }
 
+    // The API sends and accepts "A+" instead of "A_POSITIVE"
+    @JsonValue
     public String label() {
         return label;
     }
