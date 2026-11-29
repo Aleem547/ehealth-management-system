@@ -1,142 +1,138 @@
 @baseUrl = http://localhost:8080/api
 
-# Tokens from the login requests, reused by the requests below them
 @adminToken = {{adminLogin.response.body.accessToken}}
 @doctorToken = {{doctorLogin.response.body.accessToken}}
-@patientToken = {{patientRegister.response.body.accessToken}}
+@patientToken = {{patientLogin.response.body.accessToken}}
+@bookingId = {{priyaBooking.response.body.id}}
 
-### A. Log in as admin -> expect 200 with an accessToken
+############################################
+# LOGINS - send all three first
+############################################
+
+### L1. Admin
 # @name adminLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{
-  "email": "admin@ehealth.local",
-  "password": "Admin@12345"
-}
+{ "email": "admin@ehealth.local", "password": "Admin@12345" }
 
-### B. Wrong password -> expect 401 "Wrong email or password"
-POST {{baseUrl}}/auth/login
-Content-Type: application/json
-
-{
-  "email": "admin@ehealth.local",
-  "password": "wrong-password"
-}
-
-### C. Email that doesn't exist -> expect the SAME 401 message as B
-POST {{baseUrl}}/auth/login
-Content-Type: application/json
-
-{
-  "email": "nobody@ehealth.local",
-  "password": "whatever"
-}
-
-### D. Doctors list WITHOUT a token -> expect 401
-GET {{baseUrl}}/doctors
-
-### E. Doctors list WITH the admin token -> expect 200
-GET {{baseUrl}}/doctors
-Authorization: Bearer {{adminToken}}
-
-### F. A broken token -> expect 401
-GET {{baseUrl}}/doctors
-Authorization: Bearer this.is.fake
-
-### G. Patient 1 with the admin token -> expect 200 (Ravi)
-GET {{baseUrl}}/patients/1
-Authorization: Bearer {{adminToken}}
-
-### H. Dr. Mehta's schedule for 1 Dec, with the admin token -> expect 200
-GET {{baseUrl}}/doctors/1/appointments?from=2026-11-30T18:30:00Z&to=2026-12-01T18:30:00Z
-Authorization: Bearer {{adminToken}}
-
-### I. Admin adds a doctor WITH a login -> expect 201
-POST {{baseUrl}}/doctors
-Authorization: Bearer {{adminToken}}
-Content-Type: application/json
-
-{
-  "firstName": "Vikram",
-  "lastName": "Rao",
-  "specialization": "Dermatology",
-  "email": "vikram.rao@hospital.com",
-  "phone": "9811133344",
-  "password": "Doctor@12345"
-}
-
-### J. The new doctor logs in -> expect 200 with "role": "DOCTOR"
+### L2. Dr. Vikram Rao (doctor 2)
 # @name doctorLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
-{
-  "email": "vikram.rao@hospital.com",
-  "password": "Doctor@12345"
-}
+{ "email": "vikram.rao@hospital.com", "password": "Doctor@12345" }
 
-### K. A patient registers themselves -> expect 201 with "role": "PATIENT"
-# @name patientRegister
-POST {{baseUrl}}/auth/register
-Content-Type: application/json
-
-{
-  "patient": {
-    "firstName": "Priya",
-    "lastName": "Sharma",
-    "dateOfBirth": "1996-08-21",
-    "gender": "FEMALE",
-    "bloodGroup": "O+",
-    "email": "priya.sharma@example.com",
-    "phone": "9822245678",
-    "address": {
-      "addressLine": "C-15, Sector 62",
-      "city": "Noida",
-      "state": "Uttar Pradesh",
-      "postalCode": "201301"
-    }
-  },
-  "password": "Patient@12345"
-}
-
-### L. Register again with the same email -> expect 409
-POST {{baseUrl}}/auth/register
-Content-Type: application/json
-
-{
-  "patient": {
-    "firstName": "Priya",
-    "lastName": "Sharma",
-    "dateOfBirth": "1996-08-21",
-    "gender": "FEMALE",
-    "email": "priya.sharma@example.com",
-    "phone": "9822245678"
-  },
-  "password": "Patient@12345"
-}
-
-### M. Password too short, name missing -> expect 400 listing both
-POST {{baseUrl}}/auth/register
-Content-Type: application/json
-
-{
-  "patient": {
-    "firstName": "",
-    "lastName": "Test",
-    "dateOfBirth": "2000-01-01",
-    "gender": "MALE",
-    "email": "short.pass@example.com",
-    "phone": "9000000001"
-  },
-  "password": "123"
-}
-
-### N. Priya logs in with her new password -> expect 200
+### L3. Priya Sharma (patient 2)
+# @name patientLogin
 POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
+{ "email": "priya.sharma@example.com", "password": "Patient@12345" }
+
+############################################
+# PATIENT (Priya)
+############################################
+
+### P1. Priya books Dr. Rao for herself -> 201
+# @name priyaBooking
+POST {{baseUrl}}/appointments
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
 {
-  "email": "priya.sharma@example.com",
-  "password": "Patient@12345"
+  "patientId": 2,
+  "doctorId": 2,
+  "startsAt": "2026-12-05T05:30:00Z",
+  "durationMinutes": 30,
+  "reason": "Skin rash"
 }
+
+### P2. Priya tries to book for Ravi (patient 1) -> 403
+POST {{baseUrl}}/appointments
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "patientId": 1,
+  "doctorId": 2,
+  "startsAt": "2026-12-05T07:00:00Z",
+  "durationMinutes": 30
+}
+
+### P3. Priya views her own profile -> 200
+GET {{baseUrl}}/patients/2
+Authorization: Bearer {{patientToken}}
+
+### P4. Priya tries to view Ravi -> 403
+GET {{baseUrl}}/patients/1
+Authorization: Bearer {{patientToken}}
+
+### P5. Priya tries to list all patients -> 403
+GET {{baseUrl}}/patients
+Authorization: Bearer {{patientToken}}
+
+### P6. Priya tries to add a doctor -> 403
+POST {{baseUrl}}/doctors
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "firstName": "Fake",
+  "lastName": "Doctor",
+  "specialization": "None",
+  "email": "fake@hospital.com",
+  "password": "Whatever123"
+}
+
+### P7. Priya tries to mark her appointment completed -> 403
+POST {{baseUrl}}/appointments/{{bookingId}}/complete
+Authorization: Bearer {{patientToken}}
+
+############################################
+# DOCTOR (Dr. Rao)
+############################################
+
+### D1. Dr. Rao views his own schedule -> 200 with Priya's booking
+GET {{baseUrl}}/doctors/2/appointments?from=2026-12-04T18:30:00Z&to=2026-12-05T18:30:00Z
+Authorization: Bearer {{doctorToken}}
+
+### D2. Dr. Rao tries to view Dr. Mehta's schedule -> 403
+GET {{baseUrl}}/doctors/1/appointments?from=2026-11-30T18:30:00Z&to=2026-12-01T18:30:00Z
+Authorization: Bearer {{doctorToken}}
+
+### D3. Dr. Rao views Priya, his patient -> 200
+GET {{baseUrl}}/patients/2
+Authorization: Bearer {{doctorToken}}
+
+### D4. Dr. Rao tries to view Ravi, not his patient -> 403
+GET {{baseUrl}}/patients/1
+Authorization: Bearer {{doctorToken}}
+
+### D5. Dr. Rao tries to book an appointment -> 403
+POST {{baseUrl}}/appointments
+Authorization: Bearer {{doctorToken}}
+Content-Type: application/json
+
+{
+  "patientId": 2,
+  "doctorId": 2,
+  "startsAt": "2026-12-06T05:30:00Z",
+  "durationMinutes": 30
+}
+
+### D6. Dr. Rao marks Priya's appointment completed -> 200 COMPLETED
+POST {{baseUrl}}/appointments/{{bookingId}}/complete
+Authorization: Bearer {{doctorToken}}
+
+############################################
+# ADMIN
+############################################
+
+### A1. Admin views Priya's appointment history -> 200
+GET {{baseUrl}}/patients/2/appointments
+Authorization: Bearer {{adminToken}}
+
+### A2. Admin lists all patients -> 200 (Ravi and Priya)
+GET {{baseUrl}}/patients
+Authorization: Bearer {{adminToken}}

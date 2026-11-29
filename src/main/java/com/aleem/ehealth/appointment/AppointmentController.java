@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.RestController;
 import java.time.Instant;
 import java.util.List;
 
+// Access rules for these endpoints depend on whose appointment it is,
+// so they're checked in AppointmentService rather than here.
 @RestController
 @RequestMapping("/api")
 public class AppointmentController {
@@ -35,7 +37,7 @@ public class AppointmentController {
 
     @GetMapping("/appointments/{id}")
     public AppointmentResponse get(@PathVariable Long id) {
-        return AppointmentResponse.from(appointmentService.get(id));
+        return AppointmentResponse.from(appointmentService.view(id));
     }
 
     // Actions are POSTs to their own address, so it's clear what happened

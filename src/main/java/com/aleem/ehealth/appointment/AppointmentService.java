@@ -6,6 +6,7 @@ import com.aleem.ehealth.doctor.Doctor;
 import com.aleem.ehealth.doctor.DoctorService;
 import com.aleem.ehealth.patient.Patient;
 import com.aleem.ehealth.patient.PatientService;
+import com.aleem.ehealth.security.AccessGuard;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -23,17 +24,22 @@ public class AppointmentService {
     private final AppointmentRepository appointments;
     private final PatientService patientService;
     private final DoctorService doctorService;
+    private final AccessGuard accessGuard;
 
     public AppointmentService(AppointmentRepository appointments,
                               PatientService patientService,
-                              DoctorService doctorService) {
+                              DoctorService doctorService,
+                              AccessGuard accessGuard) {
         this.appointments = appointments;
         this.patientService = patientService;
         this.doctorService = doctorService;
+        this.accessGuard = accessGuard;
     }
 
     @Transactional
     public Appointment book(BookAppointmentRequest request) {
+        accessGuard.requireCanBookFor(request.patientId());
+
         Patient patient = patientService.get(request.patientId());
         Doctor doctor = doctorService.get(request.doctorId());
 
@@ -54,24 +60,28 @@ public class AppointmentService {
 
     @Transactional
     public Appointment cancel(Long id) {
-        Appointment appointment = get(id);
+        Appointment appointment = find(id);
+        accessGuard.requireCanCancel(appointment);
         appointment.cancel();
         return appointment;
     }
 
     @Transactional
     public Appointment complete(Long id) {
-        Appointment appointment = get(id);
+        Appointment appointment = find(id);
+        accessGuard.requireCanComplete(appointment);
         appointment.complete();
         return appointment;
     }
 
-    public Appointment get(Long id) {
-        return appointments.findWithPeopleById(id)
-                .orElseThrow(() -> new NotFoundException("Appointment " + id + " not found"));
+    public Appointment view(Long id) {
+        Appointment appointment = find(id);
+        accessGuard.requireCanView(appointment);
+        return appointment;
     }
 
     public List<Appointment> doctorSchedule(Long doctorId, Instant from, Instant to) {
+        accessGuard.requireCanViewSchedule(doctorId);
         if (!to.isAfter(from)) {
             throw new IllegalArgumentException("'to' must be after 'from'");
         }
@@ -84,7 +94,13 @@ public class AppointmentService {
     }
 
     public Page<Appointment> patientHistory(Long patientId, Pageable pageable) {
+        accessGuard.requireCanViewPatient(patientId);
         patientService.get(patientId);
         return appointments.findByPatientIdOrderByStartsAtDesc(patientId, pageable);
+    }
+
+    private Appointment find(Long id) {
+        return appointments.findWithPeopleById(id)
+                .orElseThrow(() -> new NotFoundException("Appointment " + id + " not found"));
     }
 }

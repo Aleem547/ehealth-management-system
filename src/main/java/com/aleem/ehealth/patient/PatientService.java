@@ -2,6 +2,7 @@ package com.aleem.ehealth.patient;
 
 import com.aleem.ehealth.common.ConflictException;
 import com.aleem.ehealth.common.NotFoundException;
+import com.aleem.ehealth.security.AccessGuard;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
@@ -12,11 +13,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class PatientService {
 
     private final PatientRepository patients;
+    private final AccessGuard accessGuard;
 
-    public PatientService(PatientRepository patients) {
+    public PatientService(PatientRepository patients, AccessGuard accessGuard) {
         this.patients = patients;
+        this.accessGuard = accessGuard;
     }
 
+    // No access check here: an admin reaches this through the controller (admins only),
+    // and a new patient reaches it through self-registration, before they have a token.
     @Transactional
     public Patient register(PatientRequest request) {
         String email = request.email() == null ? null : request.email().trim().toLowerCase();
@@ -37,6 +42,13 @@ public class PatientService {
         return patients.save(patient);
     }
 
+    // For the API: checks that the logged-in user may see this patient
+    public Patient view(Long id) {
+        accessGuard.requireCanViewPatient(id);
+        return get(id);
+    }
+
+    // For other services, which do their own access checks first
     public Patient get(Long id) {
         return patients.findById(id)
                 .orElseThrow(() -> new NotFoundException("Patient " + id + " not found"));
