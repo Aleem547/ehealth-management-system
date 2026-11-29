@@ -1,99 +1,51 @@
 @baseUrl = http://localhost:8080/api
 
-### 1. Add a doctor -> expect 201 Created
-POST {{baseUrl}}/doctors
+# The token from request A is reused by every request below it
+@adminToken = {{adminLogin.response.body.accessToken}}
+
+### A. Log in as admin -> expect 200 with an accessToken
+# @name adminLogin
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "firstName": "Asha",
-  "lastName": "Mehta",
-  "specialization": "Cardiology",
-  "email": "Asha.Mehta@Hospital.com",
-  "phone": "9811112222"
+  "email": "admin@ehealth.local",
+  "password": "Admin@12345"
 }
 
-### 2. Add a patient -> expect 201 Created
-POST {{baseUrl}}/patients
+### B. Wrong password -> expect 401 "Wrong email or password"
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "firstName": "Ravi",
-  "lastName": "Kumar",
-  "dateOfBirth": "1990-05-12",
-  "gender": "MALE",
-  "bloodGroup": "B+",
-  "email": "ravi.kumar@example.com",
-  "phone": "9876543210",
-  "address": {
-    "addressLine": "B-42, Lajpat Nagar",
-    "city": "New Delhi",
-    "state": "Delhi",
-    "postalCode": "110024"
-  }
+  "email": "admin@ehealth.local",
+  "password": "wrong-password"
 }
 
-### 3. Book 10:00-10:30 India time on 1 Dec -> expect 201
-# Times are in UTC ("Z"). 04:30 UTC = 10:00 in India.
-POST {{baseUrl}}/appointments
+### C. Email that doesn't exist -> expect the SAME 401 message as B
+POST {{baseUrl}}/auth/login
 Content-Type: application/json
 
 {
-  "patientId": 1,
-  "doctorId": 1,
-  "startsAt": "2026-12-01T04:30:00Z",
-  "durationMinutes": 30,
-  "reason": "Chest pain follow-up"
+  "email": "nobody@ehealth.local",
+  "password": "whatever"
 }
 
-### 4. Overlapping booking at 10:15 -> expect 409 Conflict
-POST {{baseUrl}}/appointments
-Content-Type: application/json
+### D. Doctors list WITHOUT a token -> expect 401
+GET {{baseUrl}}/doctors
 
-{
-  "patientId": 1,
-  "doctorId": 1,
-  "startsAt": "2026-12-01T04:45:00Z",
-  "durationMinutes": 30
-}
+### E. Doctors list WITH the admin token -> expect 200
+GET {{baseUrl}}/doctors
+Authorization: Bearer {{adminToken}}
 
-### 5. Back-to-back booking at 10:30 -> expect 201 (allowed)
-POST {{baseUrl}}/appointments
-Content-Type: application/json
+### F. A broken token -> expect 401
+GET {{baseUrl}}/doctors
+Authorization: Bearer this.is.fake
 
-{
-  "patientId": 1,
-  "doctorId": 1,
-  "startsAt": "2026-12-01T05:00:00Z",
-  "durationMinutes": 30
-}
+### G. Patient 1 with the admin token -> expect 200 (Ravi)
+GET {{baseUrl}}/patients/1
+Authorization: Bearer {{adminToken}}
 
-### 6. Invalid patient -> expect 400 with a list of field errors
-POST {{baseUrl}}/patients
-Content-Type: application/json
-
-{
-  "firstName": "",
-  "lastName": "Test",
-  "dateOfBirth": "2030-01-01",
-  "gender": "MALE",
-  "email": "not-an-email",
-  "phone": "9000000000"
-}
-
-### 7. Dr. Mehta's schedule for 1 Dec -> expect 2 appointments
+### H. Dr. Mehta's schedule for 1 Dec, with the admin token -> expect 200
 GET {{baseUrl}}/doctors/1/appointments?from=2026-11-30T18:30:00Z&to=2026-12-01T18:30:00Z
-
-### 8. Cancel appointment 1 -> expect status CANCELLED
-POST {{baseUrl}}/appointments/1/cancel
-
-### 9. Cancel it again -> expect 409 (only scheduled ones can be cancelled)
-POST {{baseUrl}}/appointments/1/cancel
-
-### 10. A patient that doesn't exist -> expect 404
-GET {{baseUrl}}/patients/999
-
-### 11. Ravi's appointment history, newest first
-GET {{baseUrl}}/patients/1/appointments
-
-### 12. Doctors list, filtered by specialization
-GET {{baseUrl}}/doctors?specialization=cardiology
+Authorization: Bearer {{adminToken}}

@@ -2,7 +2,7 @@ spring:
   application:
     name: ehealth
 
-  # Read DB_PASSWORD from the .env file, so the password lives in one place only
+  # Read DB_PASSWORD, the admin settings and the JWT secret from the .env file
   config:
     import: optional:file:.env[.properties]
 
@@ -24,6 +24,15 @@ spring:
       pageable:
         # Nobody can request 100,000 rows in one go
         max-page-size: 100
+
+app:
+  admin:
+    email: ${ADMIN_EMAIL}
+    password: ${ADMIN_PASSWORD}
+  jwt:
+    secret: ${JWT_SECRET}
+    # A stolen token stops working after this long
+    expiry: 1h
 
 management:
   endpoints:
