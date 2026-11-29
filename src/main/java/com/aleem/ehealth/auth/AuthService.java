@@ -2,6 +2,9 @@ package com.aleem.ehealth.auth;
 
 import com.aleem.ehealth.account.UserAccount;
 import com.aleem.ehealth.account.UserAccountRepository;
+import com.aleem.ehealth.common.ConflictException;
+import com.aleem.ehealth.patient.Patient;
+import com.aleem.ehealth.patient.PatientService;
 import com.aleem.ehealth.security.JwtProperties;
 import com.aleem.ehealth.security.TokenService;
 import org.springframework.security.authentication.BadCredentialsException;
@@ -15,6 +18,7 @@ import java.util.Optional;
 public class AuthService {
 
     private final UserAccountRepository accounts;
+    private final PatientService patientService;
     private final PasswordEncoder passwordEncoder;
     private final TokenService tokenService;
     private final JwtProperties jwtProperties;
@@ -23,10 +27,12 @@ public class AuthService {
     private final String dummyHash;
 
     public AuthService(UserAccountRepository accounts,
+                       PatientService patientService,
                        PasswordEncoder passwordEncoder,
                        TokenService tokenService,
                        JwtProperties jwtProperties) {
         this.accounts = accounts;
+        this.patientService = patientService;
         this.passwordEncoder = passwordEncoder;
         this.tokenService = tokenService;
         this.jwtProperties = jwtProperties;
@@ -48,12 +54,34 @@ public class AuthService {
             // Same message for every failure, so it never reveals which part was wrong
             throw new BadCredentialsException("Wrong email or password");
         }
+        return tokenFor(account.get());
+    }
 
-        UserAccount user = account.get();
+    // Creates the patient profile and the login together.
+    // If either part fails, the transaction undoes both.
+    @Transactional
+    public TokenResponse register(RegisterRequest request) {
+        String email = request.patient().email();
+        if (email == null || email.isBlank()) {
+            throw new IllegalArgumentException("An email is required to create an account");
+        }
+        if (accounts.existsByEmail(email.trim().toLowerCase())) {
+            throw new ConflictException("An account with this email already exists");
+        }
+
+        Patient patient = patientService.register(request.patient());
+        UserAccount account = accounts.save(UserAccount.forPatient(
+                patient, patient.getEmail(), passwordEncoder.encode(request.password())));
+
+        // Hand back a token right away, so the new patient is already logged in
+        return tokenFor(account);
+    }
+
+    private TokenResponse tokenFor(UserAccount account) {
         return new TokenResponse(
-                tokenService.issueFor(user),
+                tokenService.issueFor(account),
                 "Bearer",
                 jwtProperties.expiry().toSeconds(),
-                user.getRole());
+                account.getRole());
     }
 }

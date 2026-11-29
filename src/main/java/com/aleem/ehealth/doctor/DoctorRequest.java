@@ -9,5 +9,7 @@ public record DoctorRequest(
         @NotBlank @Size(max = 100) String lastName,
         @NotBlank @Size(max = 100) String specialization,
         @NotBlank @Email String email,
-        @Size(max = 20) String phone) {
+        @Size(max = 20) String phone,
+        // The doctor's first password, set by the admin
+        @NotBlank @Size(min = 8, max = 72) String password) {
 }
