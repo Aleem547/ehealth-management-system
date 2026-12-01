@@ -78,10 +78,14 @@ public class AuthService {
     }
 
     private TokenResponse tokenFor(UserAccount account) {
+        Long doctorId = account.getDoctor() == null ? null : account.getDoctor().getId();
+        Long patientId = account.getPatient() == null ? null : account.getPatient().getId();
         return new TokenResponse(
                 tokenService.issueFor(account),
                 "Bearer",
                 jwtProperties.expiry().toSeconds(),
-                account.getRole());
+                account.getRole(),
+                doctorId,
+                patientId);
     }
 }
