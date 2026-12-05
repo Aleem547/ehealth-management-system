@@ -1,5 +1,6 @@
 package com.aleem.ehealth.appointment;
 
+import com.aleem.ehealth.audit.AuditAction;
 import com.aleem.ehealth.common.ConflictException;
 import com.aleem.ehealth.common.NotFoundException;
 import com.aleem.ehealth.doctor.Doctor;
@@ -94,7 +95,7 @@ public class AppointmentService {
     }
 
     public Page<Appointment> patientHistory(Long patientId, Pageable pageable) {
-        accessGuard.requireCanViewPatient(patientId);
+        accessGuard.requireCanViewPatient(patientId, AuditAction.VIEW_PATIENT_HISTORY);
         patientService.get(patientId);
         return appointments.findByPatientIdOrderByStartsAtDesc(patientId, pageable);
     }

@@ -3,6 +3,9 @@ package com.aleem.ehealth.security;
 import com.aleem.ehealth.account.Role;
 import com.aleem.ehealth.appointment.Appointment;
 import com.aleem.ehealth.appointment.AppointmentRepository;
+import com.aleem.ehealth.audit.AuditAction;
+import com.aleem.ehealth.audit.AuditOutcome;
+import com.aleem.ehealth.audit.AuditService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -16,9 +19,11 @@ import org.springframework.stereotype.Component;
 public class AccessGuard {
 
     private final AppointmentRepository appointments;
+    private final AuditService auditService;
 
-    public AccessGuard(AppointmentRepository appointments) {
+    public AccessGuard(AppointmentRepository appointments, AuditService auditService) {
         this.appointments = appointments;
+        this.auditService = auditService;
     }
 
     public CurrentUser currentUser() {
@@ -34,13 +39,18 @@ public class AccessGuard {
                 longClaim(jwt, "patientId"));
     }
 
-    public void requireCanViewPatient(Long patientId) {
+    // Every look at a patient's records is written to the audit log,
+    // whether it was allowed or not
+    public void requireCanViewPatient(Long patientId, AuditAction action) {
         CurrentUser user = currentUser();
         boolean allowed = user.isAdmin()
                 || user.isPatient(patientId)
                 // A doctor may see a patient only if that patient has seen them
                 || (user.role() == Role.DOCTOR
                     && appointments.existsByDoctorIdAndPatientId(user.doctorId(), patientId));
+
+        auditService.record(user, action, patientId, allowed ? AuditOutcome.ALLOWED : AuditOutcome.DENIED);
+
         if (!allowed) {
             throw new AccessDeniedException("You can't view this patient's records");
         }

@@ -1,5 +1,6 @@
 package com.aleem.ehealth.patient;
 
+import com.aleem.ehealth.audit.AuditAction;
 import com.aleem.ehealth.common.ConflictException;
 import com.aleem.ehealth.common.NotFoundException;
 import com.aleem.ehealth.security.AccessGuard;
@@ -42,9 +43,9 @@ public class PatientService {
         return patients.save(patient);
     }
 
-    // For the API: checks that the logged-in user may see this patient
+    // For the API: checks that the logged-in user may see this patient, and logs the look
     public Patient view(Long id) {
-        accessGuard.requireCanViewPatient(id);
+        accessGuard.requireCanViewPatient(id, AuditAction.VIEW_PATIENT_PROFILE);
         return get(id);
     }
 
