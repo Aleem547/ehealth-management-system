@@ -30,7 +30,7 @@ spring:
       # In Docker this is replaced by SPRING_AI_OLLAMA_BASE_URL (see compose.yaml)
       base-url: http://localhost:11434
       chat:
-        # Experiment: 7B instead of 3B, to compare answer quality and speed
+        # Chosen in Phase 5: far fewer wrong tool calls than 3B, similar speed once loaded
         model: qwen2.5:7b
         # Low temperature = less creative, more factual. What we want for hospital answers.
         temperature: 0.2
@@ -54,9 +54,8 @@ app:
   assistant:
     # How many chunks to send to the model with each question
     top-k: 4
-    # Chunks less similar than this are ignored. Measured on our first questions:
-    # off-topic "parking" scored at most 0.585, the weakest real answer 0.723.
-    # 0.65 sits between them. To be re-checked with the Phase 6 test set.
+    # Chunks less similar than this are ignored. Measured: off-topic questions scored
+    # at most 0.626, the weakest real answer 0.723 (Phase 6 eval, 33 cases).
     min-similarity: 0.65
   clinic:
     # The fictional hospital's outpatient hours, matching appointment-policy.md
@@ -71,4 +70,13 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        # prometheus: the numbers Prometheus collects every 15 seconds
+        include: health, prometheus
+  metrics:
+    tags:
+      # Added to every metric, so dashboards can tell apps apart
+      application: ehealth
+    distribution:
+      percentiles-histogram:
+        # Lets Prometheus work out p95 latency per endpoint
+        http.server.requests: true

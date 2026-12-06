@@ -14,7 +14,9 @@ Tell the staff about any allergies to medicines, food or latex. Patients with al
 
 ## Hospital pharmacy
 
-The inpatient pharmacy on the ground floor is open 24 hours. The outpatient pharmacy counter is open from 8:00 AM to 10:00 PM.
+A hospital pharmacy is always open. The inpatient pharmacy on the ground floor is open 24 hours a day, every day, including at night.
+
+The outpatient pharmacy counter is a separate counter for outpatients. It is open from 8:00 AM to 10:00 PM.
 
 ## Changes to your medicines
 
