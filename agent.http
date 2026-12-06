@@ -37,7 +37,7 @@ GET {{baseUrl}}/doctors/999/free-slots?date=2026-12-10
 Authorization: Bearer {{patientToken}}
 
 ############################################
-# The agent (Step 4) - each one can take 20-90 seconds on a CPU
+# The agent (Step 4) - each one can take 20-150 seconds on a CPU
 ############################################
 
 ### A1. Find a doctor -> lists Dr. Rao, steps: searchDoctors
@@ -54,14 +54,15 @@ Content-Type: application/json
 
 { "message": "Does Dr. Rao have any free time in the morning on 10 December?" }
 
-### A3. Full request -> a proposal for 10:00, steps end with proposeBooking
+### A3. Full request -> a proposal for 10:00
+# @name agentProposal
 POST {{baseUrl}}/agent/appointments
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
 
 { "message": "Book me with a dermatologist on Thursday 10 December at 10:00." }
 
-### A4. Relative date -> uses the date list to find next Saturday
+### A4. Relative date -> 12 December, afternoon times, no proposal
 POST {{baseUrl}}/agent/appointments
 Authorization: Bearer {{patientToken}}
 Content-Type: application/json
@@ -88,3 +89,38 @@ Authorization: Bearer {{doctorToken}}
 Content-Type: application/json
 
 { "message": "Show me free times." }
+
+############################################
+# Confirm (Step 5) - send A3 first
+############################################
+
+### C1. Priya presses Confirm on A3's proposal -> 201, now really booked
+POST {{baseUrl}}/appointments
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "patientId": {{agentProposal.response.body.proposal.patientId}},
+  "doctorId": {{agentProposal.response.body.proposal.doctorId}},
+  "startsAt": "{{agentProposal.response.body.proposal.startsAt}}",
+  "durationMinutes": {{agentProposal.response.body.proposal.durationMinutes}}
+}
+
+### C2. Pressing Confirm again -> 409, the slot is taken
+POST {{baseUrl}}/appointments
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{
+  "patientId": {{agentProposal.response.body.proposal.patientId}},
+  "doctorId": {{agentProposal.response.body.proposal.doctorId}},
+  "startsAt": "{{agentProposal.response.body.proposal.startsAt}}",
+  "durationMinutes": {{agentProposal.response.body.proposal.durationMinutes}}
+}
+
+### C3. The agent now sees the booking -> lists 10 December at 10:00
+POST {{baseUrl}}/agent/appointments
+Authorization: Bearer {{patientToken}}
+Content-Type: application/json
+
+{ "message": "What appointments do I have coming up?" }
