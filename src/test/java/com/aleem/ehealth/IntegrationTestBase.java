@@ -14,7 +14,9 @@ import org.springframework.context.annotation.Import;
                 // Base64 of the text "test-only-secret-key-32-bytes!!!" (exactly 32 bytes).
                 // Obviously fake and only ever used in tests, so it's safe to commit.
                 "app.jwt.secret=dGVzdC1vbmx5LXNlY3JldC1rZXktMzItYnl0ZXMhISE=",
-                "app.jwt.expiry=1h"
+                "app.jwt.expiry=1h",
+                // Tests have no Ollama, so don't embed documents on startup
+                "app.knowledge.ingest-on-startup=false"
         })
 @Import(TestcontainersConfig.class)
 public abstract class IntegrationTestBase {

@@ -25,6 +25,20 @@ spring:
         # Nobody can request 100,000 rows in one go
         max-page-size: 100
 
+  ai:
+    ollama:
+      # In Docker this is replaced by SPRING_AI_OLLAMA_BASE_URL (see compose.yaml)
+      base-url: http://localhost:11434
+      chat:
+        model: qwen2.5:3b
+        # Low temperature = less creative, more factual. What we want for hospital answers.
+        temperature: 0.2
+      embedding:
+        model: nomic-embed-text
+      init:
+        # We download models ourselves with "ollama pull", never on app startup
+        pull-model-strategy: never
+
 app:
   admin:
     email: ${ADMIN_EMAIL}
@@ -33,6 +47,9 @@ app:
     secret: ${JWT_SECRET}
     # A stolen token stops working after this long
     expiry: 1h
+  knowledge:
+    # Read, chunk and embed the documents in src/main/resources/documents on startup
+    ingest-on-startup: true
 
 management:
   endpoints:

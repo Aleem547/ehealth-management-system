@@ -1,0 +1,27 @@
+@baseUrl = http://localhost:8080/api
+@adminToken = {{adminLogin.response.body.accessToken}}
+
+### 1. Log in as admin first
+# @name adminLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "admin@ehealth.local", "password": "Admin@12345" }
+
+### 2. Embedding: text becomes a list of numbers
+GET {{baseUrl}}/assistant/embedding?text=When can relatives visit patients?
+Authorization: Bearer {{adminToken}}
+
+### 3. A general question the model knows -> a reasonable answer
+POST {{baseUrl}}/assistant/raw
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "question": "What is a discharge summary?" }
+
+### 4. A question about OUR hospital -> watch it make something up
+POST {{baseUrl}}/assistant/raw
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{ "question": "What are the visiting hours at our hospital's cardiology ward?" }
