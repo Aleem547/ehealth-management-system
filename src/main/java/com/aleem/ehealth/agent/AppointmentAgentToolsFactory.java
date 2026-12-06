@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 
 // Builds a fresh set of tools for each request, bound to the logged-in patient
+// and to the message they wrote
 @Component
 public class AppointmentAgentToolsFactory {
 
@@ -37,11 +38,11 @@ public class AppointmentAgentToolsFactory {
         this.clock = clock;
     }
 
-    public AppointmentAgentTools forPatient(CurrentUser user) {
+    public AppointmentAgentTools forPatient(CurrentUser user, String message) {
         if (user.role() != Role.PATIENT || user.patientId() == null) {
             throw new AccessDeniedException("Only patients can use the appointment agent");
         }
-        return new AppointmentAgentTools(user, doctorService, availabilityService,
+        return new AppointmentAgentTools(user, message, doctorService, availabilityService,
                 appointments, auditService, hours, clock);
     }
 }

@@ -5,10 +5,13 @@ import com.aleem.ehealth.account.UserAccountRepository;
 import com.aleem.ehealth.common.ConflictException;
 import com.aleem.ehealth.common.NotFoundException;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+
+import java.util.List;
 
 @Service
 @Transactional(readOnly = true)
@@ -55,5 +58,10 @@ public class DoctorService {
             return doctors.findAll(pageable);
         }
         return doctors.findBySpecializationIgnoreCase(specialization.trim(), pageable);
+    }
+
+    // Matches part of a first name, last name or specialization, at most 10 doctors
+    public List<Doctor> search(String text) {
+        return doctors.search(text.trim(), PageRequest.of(0, 10));
     }
 }

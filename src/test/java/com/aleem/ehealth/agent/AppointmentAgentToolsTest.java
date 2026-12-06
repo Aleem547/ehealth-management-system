@@ -14,6 +14,7 @@ import com.aleem.ehealth.security.CurrentUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.Page;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.DayOfWeek;
@@ -41,6 +42,8 @@ class AppointmentAgentToolsTest {
     private static final LocalDate MONDAY = LocalDate.of(2026, 12, 7);
     private static final CurrentUser PRIYA = new CurrentUser(10L, Role.PATIENT, null, 2L);
 
+    private final Doctor rao = new Doctor("Vikram", "Rao", "Dermatology", "rao@test.com", null);
+
     private DoctorService doctorService;
     private AvailabilityService availabilityService;
     private AppointmentRepository appointments;
@@ -49,15 +52,31 @@ class AppointmentAgentToolsTest {
 
     @BeforeEach
     void setUp() {
+        // A real saved doctor would have an id; this one isn't saved, so we set it directly
+        ReflectionTestUtils.setField(rao, "id", 2L);
+
         doctorService = mock(DoctorService.class);
         availabilityService = mock(AvailabilityService.class);
         appointments = mock(AppointmentRepository.class);
         auditService = mock(AuditService.class);
 
-        when(doctorService.get(2L)).thenReturn(new Doctor("Vikram", "Rao", "Dermatology", "rao@test.com", null));
-        when(availabilityService.freeSlots(2L, MONDAY)).thenReturn(List.of(slotAt(9, 0), slotAt(10, 0)));
+        when(doctorService.get(2L)).thenReturn(rao);
+        when(doctorService.search("Rao")).thenReturn(List.of(rao));
+        when(availabilityService.freeSlots(2L, MONDAY))
+                .thenReturn(List.of(slotAt(9, 0), slotAt(10, 0), slotAt(14, 0)));
 
-        tools = new AppointmentAgentTools(PRIYA, doctorService, availabilityService,
+        tools = toolsAfterSearching("Book Dr. Rao on Monday at 10:00");
+    }
+
+    // Tools for a patient message, with Dr. Rao already found, as the agent would do first
+    private AppointmentAgentTools toolsAfterSearching(String patientMessage) {
+        AppointmentAgentTools fresh = toolsFor(patientMessage);
+        fresh.searchDoctors("Rao");
+        return fresh;
+    }
+
+    private AppointmentAgentTools toolsFor(String patientMessage) {
+        return new AppointmentAgentTools(PRIYA, patientMessage, doctorService, availabilityService,
                 appointments, auditService, HOURS, SUNDAY_EVENING);
     }
 
@@ -68,16 +87,58 @@ class AppointmentAgentToolsTest {
 
     @Test
     void findFreeSlotsListsTheLocalTimes() {
-        String result = tools.findFreeSlots(2L, "2026-12-07");
+        String result = tools.findFreeSlots(2L, "2026-12-07", null);
 
-        assertThat(result).contains("Monday 7 December 2026").contains("09:00, 10:00");
+        assertThat(result).contains("Monday 7 December 2026").contains("09:00, 10:00, 14:00");
+    }
+
+    @Test
+    void morningKeepsOnlyTimesBeforeNoon() {
+        String result = tools.findFreeSlots(2L, "2026-12-07", "morning");
+
+        assertThat(result).contains("09:00, 10:00").doesNotContain("14:00");
+    }
+
+    @Test
+    void afternoonKeepsOnlyTimesFromNoon() {
+        String result = tools.findFreeSlots(2L, "2026-12-07", "Afternoon");
+
+        assertThat(result).contains("14:00").doesNotContain("09:00");
     }
 
     @Test
     void aBadDateBecomesAnErrorTheModelCanRead() {
-        String result = tools.findFreeSlots(2L, "next monday");
+        String result = tools.findFreeSlots(2L, "next monday", null);
 
         assertThat(result).startsWith("Error:").contains("2026-12-10");
+    }
+
+    @Test
+    void searchingByNameIgnoresTheDoctorTitle() {
+        String result = toolsFor("anything").searchDoctors("Dr. Rao");
+
+        assertThat(result).contains("doctor id 2: Dr. Vikram Rao (Dermatology)");
+    }
+
+    @Test
+    void aFullNameIsFoundWordByWord() {
+        String result = toolsFor("anything").searchDoctors("Vikram Rao");
+
+        assertThat(result).contains("Dr. Vikram Rao");
+    }
+
+    @Test
+    void aDoctorIdIsRefusedBeforeAnySearch() {
+        String result = toolsFor("anything").findFreeSlots(2L, "2026-12-07", null);
+
+        assertThat(result).startsWith("Error:").contains("searchDoctors first");
+    }
+
+    @Test
+    void aDoctorIdThatTheSearchDidNotReturnIsRefused() {
+        String result = tools.findFreeSlots(1L, "2026-12-07", null);
+
+        assertThat(result).startsWith("Error:").contains("Use one of these ids: [2]");
     }
 
     @Test
@@ -88,14 +149,7 @@ class AppointmentAgentToolsTest {
         BookingProposal proposal = tools.proposal().orElseThrow();
         assertThat(proposal.doctorName()).isEqualTo("Dr. Vikram Rao");
         assertThat(proposal.startsAt()).isEqualTo(slotAt(10, 0).startsAt());
-        assertThat(proposal.durationMinutes()).isEqualTo(30);
-    }
-
-    @Test
-    void theProposalIsAlwaysForTheLoggedInPatient() {
-        tools.proposeBooking(2L, "2026-12-07", "09:00");
-
-        assertThat(tools.proposal().orElseThrow().patientId()).isEqualTo(2L);
+        assertThat(proposal.patientId()).isEqualTo(2L);
     }
 
     @Test
@@ -104,6 +158,23 @@ class AppointmentAgentToolsTest {
 
         assertThat(result).startsWith("Error:").contains("09:00, 10:00");
         assertThat(tools.proposal()).isEmpty();
+    }
+
+    @Test
+    void aTimeThePatientDidNotChooseIsRefused() {
+        AppointmentAgentTools noTimeChosen = toolsAfterSearching("Book Dr. Rao on Monday");
+
+        String result = noTimeChosen.proposeBooking(2L, "2026-12-07", "10:00");
+
+        assertThat(result).startsWith("Error:").contains("has not chosen");
+        assertThat(noTimeChosen.proposal()).isEmpty();
+    }
+
+    @Test
+    void timesAreReadInTwelveAndTwentyFourHourForm() {
+        assertThat(AppointmentAgentTools.timesIn("at 4pm or 10:30 am or 14:00"))
+                .containsExactlyInAnyOrder(LocalTime.of(16, 0), LocalTime.of(10, 30), LocalTime.of(14, 0));
+        assertThat(AppointmentAgentTools.timesIn("on 10 December")).isEmpty();
     }
 
     @Test
