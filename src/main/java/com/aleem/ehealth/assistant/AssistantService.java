@@ -25,10 +25,10 @@ public class AssistantService {
     // nomic-embed-text expects this label on questions (documents get "search_document: ")
     static final String QUERY_PREFIX = "search_query: ";
 
-    static final String NO_ANSWER =
+    public static final String NO_ANSWER =
             "I couldn't find this in the hospital's documents. Please ask at the front desk.";
 
-    static final String MEDICAL_REFERRAL =
+    public static final String MEDICAL_REFERRAL =
             "I can't give medical advice. Please ask your doctor or the hospital pharmacist.";
 
     // Small models follow a worked example much better than rules alone.
@@ -82,9 +82,7 @@ public class AssistantService {
     }
 
     public AskResponse ask(String question) {
-        // 1. Retrieve: the chunks closest in meaning to the question
-        float[] questionVector = embeddingModel.embed(QUERY_PREFIX + question);
-        List<RetrievedChunk> candidates = knowledgeBase.findMostSimilar(questionVector, topK);
+        List<RetrievedChunk> candidates = retrieve(question);
 
         // Scores only, never the question: it may contain health information
         log.info("Retrieval scores: {}", candidates.stream()
@@ -100,7 +98,6 @@ public class AssistantService {
             return new AskResponse(NO_ANSWER, false, List.of());
         }
 
-        // 2. Augment + 3. Generate
         String answer = chatClient.prompt()
                 .system(SYSTEM_PROMPT)
                 .user(buildUserMessage(question, relevant))
@@ -108,6 +105,17 @@ public class AssistantService {
                 .content();
 
         return toResponse(answer, relevant);
+    }
+
+    // The top-k chunks closest in meaning to the question, before the threshold.
+    // Public so the evaluation can score the search on its own.
+    public List<RetrievedChunk> retrieve(String question) {
+        float[] questionVector = embeddingModel.embed(QUERY_PREFIX + question);
+        return knowledgeBase.findMostSimilar(questionVector, topK);
+    }
+
+    public double minSimilarity() {
+        return minSimilarity;
     }
 
     // Turns the model's raw text into our response, and never lets a refusal

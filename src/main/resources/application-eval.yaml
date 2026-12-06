@@ -1,0 +1,13 @@
+# Loaded only with the "eval" profile, on top of application.yaml
+server:
+  # Port 0 = any free port, so the eval never clashes with the app on 8080.
+  # Nothing calls this server: the eval runs inside the app, then shuts it down.
+  port: 0
+
+app:
+  eval:
+    # How many times each question is asked. Answers vary between runs,
+    # so 3 gives a fairer picture, but takes 3 times as long.
+    runs: 1
+    assistant-cases: evals/assistant-cases.json
+    report-dir: evals/reports
