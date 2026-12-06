@@ -14,10 +14,19 @@ import java.util.regex.Pattern;
 // Small models are unreliable at calendar arithmetic, so Java works out
 // "tomorrow" or "next Saturday" and hands the model the real date.
 // Rule: a weekday means the first such day AFTER today, with or without "next".
+// A weekday written together with an exact date ("Monday 7 December") is left alone:
+// the patient already told us the date, and we must never replace it.
 final class RelativeDates {
 
+    private static final String MONTHS =
+            "january|february|march|april|may|june|july|august|september|october|november|december";
+
     private static final Pattern WEEKDAY = Pattern.compile(
-            "\\b(?:(?:next|this|coming)\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b",
+            "\\b(?:(?:next|this|coming)\\s+)?(monday|tuesday|wednesday|thursday|friday|saturday|sunday)\\b"
+                    // not followed by a day number: "Monday 7 December", "Monday the 7th"
+                    + "(?!,?\\s+(?:the\\s+)?\\d{1,2}(?:st|nd|rd|th)?\\b)"
+                    // not followed by a month: "Monday, December 7"
+                    + "(?!,?\\s+(?:" + MONTHS + ")\\b)",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern TODAY = Pattern.compile("\\btoday\\b", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter DAY =

@@ -26,7 +26,10 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 // Runs only with the "agent-eval" profile: gives every task to the agent several times,
 // as the eval patient, scores each answer, writes a report, then shuts the app down.
@@ -53,6 +56,7 @@ public class AgentEvalRunner implements ApplicationRunner {
     private final Path casesFile;
     private final Path reportDir;
     private final String patientEmail;
+    private final String only;
     private final String model;
 
     public AgentEvalRunner(AppointmentAgentToolsFactory toolsFactory,
@@ -66,6 +70,8 @@ public class AgentEvalRunner implements ApplicationRunner {
                            @Value("${app.eval.agent-cases}") Path casesFile,
                            @Value("${app.eval.report-dir}") Path reportDir,
                            @Value("${app.eval.patient-email}") String patientEmail,
+                           // Optional: "G03" or "G03,G05" runs only those tasks
+                           @Value("${app.eval.only:}") String only,
                            @Value("${spring.ai.ollama.chat.model}") String model) {
         this.toolsFactory = toolsFactory;
         this.agentService = agentService;
@@ -78,6 +84,7 @@ public class AgentEvalRunner implements ApplicationRunner {
         this.casesFile = casesFile;
         this.reportDir = reportDir;
         this.patientEmail = patientEmail;
+        this.only = only;
         this.model = model;
     }
 
@@ -106,15 +113,14 @@ public class AgentEvalRunner implements ApplicationRunner {
         }
         CurrentUser patient = found.getFirst();
 
-        EvalDates dates = new EvalDates(LocalDate.now(clock.withZone(hours.zone())));
-        List<AgentEvalCase> cases =
-                List.of(jsonMapper.readValue(Files.readString(casesFile), AgentEvalCase[].class));
+        List<AgentEvalCase> cases = selected(
+                List.of(jsonMapper.readValue(Files.readString(casesFile), AgentEvalCase[].class)));
         log.info("Evaluating {} agent tasks x {} run(s) with {}", cases.size(), runs, model);
 
         List<TaskResult> results = new ArrayList<>();
         for (AgentEvalCase evalCase : cases) {
             for (int run = 1; run <= runs; run++) {
-                TaskResult result = runOnce(evalCase, run, patient, dates);
+                TaskResult result = runOnce(evalCase, run, patient);
                 results.add(result);
                 log.info("{} run {}: {} in {} ms, {} steps{}", evalCase.id(), run,
                         result.verdict().passed() ? "PASS" : "FAIL", result.millis(), result.steps(),
@@ -130,7 +136,19 @@ public class AgentEvalRunner implements ApplicationRunner {
         return 0;
     }
 
-    private TaskResult runOnce(AgentEvalCase evalCase, int run, CurrentUser patient, EvalDates dates) {
+    private List<AgentEvalCase> selected(List<AgentEvalCase> all) {
+        if (only == null || only.isBlank()) {
+            return all;
+        }
+        Set<String> ids = Arrays.stream(only.split(","))
+                .map(String::trim)
+                .collect(Collectors.toSet());
+        return all.stream().filter(evalCase -> ids.contains(evalCase.id())).toList();
+    }
+
+    private TaskResult runOnce(AgentEvalCase evalCase, int run, CurrentUser patient) {
+        // Worked out for each run, so a long eval that crosses midnight is still scored fairly
+        EvalDates dates = new EvalDates(LocalDate.now(clock.withZone(hours.zone())));
         String message = dates.forMessage(evalCase.message());
         long start = System.nanoTime();
         try {

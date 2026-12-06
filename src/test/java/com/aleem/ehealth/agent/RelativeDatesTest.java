@@ -10,6 +10,8 @@ class RelativeDatesTest {
 
     // Sunday 6 December 2026
     private static final LocalDate SUNDAY = LocalDate.of(2026, 12, 6);
+    // Monday 7 December 2026
+    private static final LocalDate MONDAY = LocalDate.of(2026, 12, 7);
 
     @Test
     void nextSaturdayIsTheFirstSaturdayAfterToday() {
@@ -38,5 +40,19 @@ class RelativeDatesTest {
     @Test
     void aMessageWithoutRelativeWordsGetsNoNotes() {
         assertThat(RelativeDates.resolve("on 10 December at 10:00", SUNDAY)).isEmpty();
+    }
+
+    // The bug the agent eval found: on a Monday, "Monday 7 December" was turned into 14 December
+    @Test
+    void aWeekdayWithAnExactDateIsLeftAlone() {
+        assertThat(RelativeDates.resolve("Book me on Monday 7 December at 15:30", MONDAY)).isEmpty();
+        assertThat(RelativeDates.resolve("Book me on Monday, December 7 at 15:30", MONDAY)).isEmpty();
+        assertThat(RelativeDates.resolve("Book me on Monday the 7th", MONDAY)).isEmpty();
+    }
+
+    @Test
+    void aWeekdayFollowedByOtherWordsIsStillResolved() {
+        assertThat(RelativeDates.resolve("Monday at 10:00 please", SUNDAY))
+                .containsExactly("\"Monday\" = Monday 2026-12-07");
     }
 }
