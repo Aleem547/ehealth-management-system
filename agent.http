@@ -1,0 +1,25 @@
+@baseUrl = http://localhost:8080/api
+@patientToken = {{patientLogin.response.body.accessToken}}
+
+### L. Log in as Priya (patient)
+# @name patientLogin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{ "email": "priya.sharma@example.com", "password": "Patient@12345" }
+
+### S1. Dr. Rao's free slots on a weekday -> list of times (change the date to a weekday within 30 days)
+GET {{baseUrl}}/doctors/2/free-slots?date=2026-12-10
+Authorization: Bearer {{patientToken}}
+
+### S2. A Sunday -> empty list
+GET {{baseUrl}}/doctors/2/free-slots?date=2026-12-13
+Authorization: Bearer {{patientToken}}
+
+### S3. A date in the past -> 400
+GET {{baseUrl}}/doctors/2/free-slots?date=2026-12-01
+Authorization: Bearer {{patientToken}}
+
+### S4. Doctor that doesn't exist -> 404
+GET {{baseUrl}}/doctors/999/free-slots?date=2026-12-10
+Authorization: Bearer {{patientToken}}
