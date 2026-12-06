@@ -81,6 +81,11 @@ public class AppointmentAgentTools {
     private final Set<Long> seenDoctorIds = new HashSet<>();
     private BookingProposal proposal;
 
+    // What the last successful findFreeSlots call looked at (the whole day, unfiltered)
+    private Long lastSlotsDoctorId;
+    private LocalDate lastSlotsDay;
+    private List<FreeSlot> lastSlots = List.of();
+
     AppointmentAgentTools(CurrentUser patient,
                           String patientMessage,
                           DoctorService doctorService,
@@ -144,7 +149,12 @@ public class AppointmentAgentTools {
         }
         try {
             LocalDate day = LocalDate.parse(date.trim());
-            List<FreeSlot> slots = onlyPartOfDay(availabilityService.freeSlots(doctorId, day), partOfDay);
+            List<FreeSlot> wholeDay = availabilityService.freeSlots(doctorId, day);
+            lastSlotsDoctorId = doctorId;
+            lastSlotsDay = day;
+            lastSlots = wholeDay;
+
+            List<FreeSlot> slots = onlyPartOfDay(wholeDay, partOfDay);
             String when = isBlank(partOfDay) ? "" : " " + partOfDay.trim().toLowerCase();
 
             if (slots.isEmpty()) {
@@ -206,7 +216,6 @@ public class AppointmentAgentTools {
         try {
             LocalDate day = LocalDate.parse(date.trim());
             LocalTime start = LocalTime.parse(time.trim());
-            Doctor doctor = doctorService.get(doctorId);
             List<FreeSlot> slots = availabilityService.freeSlots(doctorId, day);
 
             Optional<FreeSlot> slot = slots.stream()
@@ -221,16 +230,41 @@ public class AppointmentAgentTools {
                         .formatted(start);
             }
 
-            String doctorName = "Dr. " + doctor.getFirstName() + " " + doctor.getLastName();
-            proposal = new BookingProposal(patient.patientId(), doctorId, doctorName,
-                    slot.get().startsAt(), hours.slotMinutes(), day, start);
+            proposal = buildProposal(doctorId, day, slot.get());
             return "Prepared, NOT booked yet: %s on %s at %s. Ask the patient to press Confirm."
-                    .formatted(doctorName, day.format(DAY), start);
+                    .formatted(proposal.doctorName(), day.format(DAY), start);
         } catch (DateTimeParseException e) {
             return "Error: use YYYY-MM-DD for the date and HH:MM for the time.";
         } catch (IllegalArgumentException | NotFoundException e) {
             return "Error: " + e.getMessage();
         }
+    }
+
+    // Called by the service after the model has finished.
+    // If the model found the exact time the patient wrote, but stopped to ask
+    // instead of proposing, Java finishes that step. Nothing is booked:
+    // the patient still has to press Confirm.
+    boolean completeProposalIfChosen() {
+        if (proposal != null || lastSlotsDay == null) {
+            return false;
+        }
+        Set<LocalTime> chosen = timesIn(patientMessage);
+        if (chosen.size() != 1) {
+            return false;
+        }
+        LocalTime time = chosen.iterator().next();
+        Optional<FreeSlot> slot = lastSlots.stream()
+                .filter(candidate -> candidate.localTime().equals(time))
+                .findFirst();
+        if (slot.isEmpty()) {
+            return false;
+        }
+        proposal = buildProposal(lastSlotsDoctorId, lastSlotsDay, slot.get());
+        steps.add("proposeBooking(%d, %s, %s) [completed by the system]"
+                .formatted(lastSlotsDoctorId, lastSlotsDay, time));
+        log.info("Agent proposal completed by the system for doctor {} on {} at {}",
+                lastSlotsDoctorId, lastSlotsDay, time);
+        return true;
     }
 
     // What the agent prepared during this request, if anything
@@ -268,6 +302,13 @@ public class AppointmentAgentTools {
         return found;
     }
 
+    private BookingProposal buildProposal(Long doctorId, LocalDate day, FreeSlot slot) {
+        Doctor doctor = doctorService.get(doctorId);
+        String doctorName = "Dr. " + doctor.getFirstName() + " " + doctor.getLastName();
+        return new BookingProposal(patient.patientId(), doctorId, doctorName,
+                slot.startsAt(), hours.slotMinutes(), day, slot.localTime());
+    }
+
     // Models sometimes copy the wrong id from an earlier result.
     // Only ids that searchDoctors actually returned in this request are accepted.
     private Optional<String> checkDoctorId(Long doctorId) {
@@ -281,7 +322,7 @@ public class AppointmentAgentTools {
                 .formatted(doctorId, new TreeSet<>(seenDoctorIds)));
     }
 
-    private List<Doctor> findDoctors(String text) {
+        private List<Doctor> findDoctors(String text) {
         if (isBlank(text)) {
             return doctorService.list(null, PageRequest.of(0, 10, Sort.by("lastName"))).getContent();
         }

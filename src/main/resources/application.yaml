@@ -30,7 +30,8 @@ spring:
       # In Docker this is replaced by SPRING_AI_OLLAMA_BASE_URL (see compose.yaml)
       base-url: http://localhost:11434
       chat:
-        model: qwen2.5:3b
+        # Experiment: 7B instead of 3B, to compare answer quality and speed
+        model: qwen2.5:7b
         # Low temperature = less creative, more factual. What we want for hospital answers.
         temperature: 0.2
       embedding:
