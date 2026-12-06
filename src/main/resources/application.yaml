@@ -50,6 +50,12 @@ app:
   knowledge:
     # Read, chunk and embed the documents in src/main/resources/documents on startup
     ingest-on-startup: true
+  assistant:
+    # How many chunks to send to the model with each question
+    top-k: 4
+    # Chunks less similar than this are ignored. A starting value:
+    # we'll tune it with real measurements in Phase 6.
+    min-similarity: 0.5
 
 management:
   endpoints:

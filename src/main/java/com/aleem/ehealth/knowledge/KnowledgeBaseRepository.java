@@ -20,6 +20,27 @@ public class KnowledgeBaseRepository {
         this.jdbc = jdbc;
     }
 
+    // "<=>" is pgvector's cosine distance: 0 = same meaning, 2 = opposite.
+    // Similarity = 1 - distance, so higher means closer.
+    // ORDER BY the distance lets PostgreSQL use the HNSW index.
+    public List<RetrievedChunk> findMostSimilar(float[] queryEmbedding, int limit) {
+        String vector = toVectorText(queryEmbedding);
+        return jdbc.query("""
+                        SELECT id, source, section, content,
+                               1 - (embedding <=> ?::vector) AS similarity
+                        FROM kb_chunks
+                        ORDER BY embedding <=> ?::vector
+                        LIMIT ?
+                        """,
+                (row, rowNumber) -> new RetrievedChunk(
+                        row.getLong("id"),
+                        row.getString("source"),
+                        row.getString("section"),
+                        row.getString("content"),
+                        row.getDouble("similarity")),
+                vector, vector, limit);
+    }
+
     public Optional<String> documentHash(String source) {
         return jdbc.queryForList(
                         "SELECT document_hash FROM kb_chunks WHERE source = ? LIMIT 1", String.class, source)
