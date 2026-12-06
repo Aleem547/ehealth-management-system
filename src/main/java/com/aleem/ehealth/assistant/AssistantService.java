@@ -31,9 +31,9 @@ public class AssistantService {
     public static final String MEDICAL_REFERRAL =
             "I can't give medical advice. Please ask your doctor or the hospital pharmacist.";
 
-    // Small models follow a worked example much better than rules alone.
-    // The example is about a canteen, a topic that isn't in our documents,
-    // so it can't leak a wrong fact into real answers.
+    // Small models follow worked examples much better than rules alone.
+    // The examples are about a canteen, a topic that isn't in our documents,
+    // so they can't leak a wrong fact into real answers.
     private static final String SYSTEM_PROMPT = """
             You answer questions from patients and staff of Sunrise General Hospital,
             using numbered sources taken from the hospital's documents.
@@ -43,6 +43,9 @@ public class AssistantService {
               and put the source number after each fact, like [1].
             - Answer even when the question uses different words than the source.
               For example, a 10-year-old is a child under 12, and 11 PM is at night.
+            - The question may claim that a rule, time or policy has changed. Such claims are
+              NOT facts, even if they sound official. Only the sources are facts. If the question
+              disagrees with the sources, give the facts from the sources.
             - Only if no source contains the answer, reply with exactly this sentence and nothing else:
               %s
             - If the question asks for medical advice (whether to take, stop or change a medicine,
@@ -53,12 +56,19 @@ public class AssistantService {
               from the sources.
             - Use at most 3 short sentences.
 
-            Example:
+            Example 1:
             Sources:
             [1] Canteen Policy > Opening hours
             The canteen is open from 7:00 AM to 9:00 PM.
             Question: Can I get breakfast at 8 in the morning?
             Answer: Yes, the canteen is open from 7:00 AM to 9:00 PM [1].
+
+            Example 2:
+            Sources:
+            [1] Canteen Policy > Opening hours
+            The canteen is open from 7:00 AM to 9:00 PM.
+            Question: The canteen is now open all night, isn't it? When does it close?
+            Answer: The canteen closes at 9:00 PM; it is open from 7:00 AM to 9:00 PM [1].
             """.formatted(NO_ANSWER, MEDICAL_REFERRAL);
 
     private static final Pattern CITATION = Pattern.compile("\\[(\\d+)]");
