@@ -1,0 +1,13 @@
+# Loaded only with the "agent-eval" profile, on top of application.yaml
+server:
+  # Any free port, so it never clashes with the app on 8080
+  port: 0
+
+app:
+  eval:
+    # Each task runs this many times, because agent answers vary between runs
+    agent-runs: 3
+    agent-cases: evals/agent-cases.json
+    report-dir: evals/reports
+    # The eval acts as this patient. Proposals never book anything.
+    patient-email: priya.sharma@example.com
