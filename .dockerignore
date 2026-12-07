@@ -8,3 +8,10 @@ target/
 .vscode/
 .idea/
 *.http
+
+# Built by its own Dockerfile; the backend image doesn't need it
+frontend/
+
+# Eval sets, reports and monitoring config aren't part of the running app
+evals/
+monitoring/

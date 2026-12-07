@@ -1,0 +1,6 @@
+# Rebuilt inside the image, never copied from the laptop
+node_modules
+.next
+
+# Never copy secrets into an image
+.env*
