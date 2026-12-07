@@ -1,6 +1,60 @@
 @import "tailwindcss";
 
+/* The design's colours and fonts. Tailwind turns each into classes:
+   --color-ocean -> bg-ocean, text-ocean, border-ocean ... */
+@theme {
+  --font-sans: var(--font-inter-tight), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
+
+  --color-ink: #0b2533;      /* main text */
+  --color-muted: #4b6b7a;    /* secondary text */
+  --color-faint: #5f7c89;    /* hints, disabled */
+  --color-line: #dcecf3;     /* card borders */
+  --color-line-soft: #eaf4f8;
+  --color-canvas: #eef7fb;   /* page background */
+  --color-ocean: #0c4a6e;    /* buttons, dark cards */
+  --color-deep: #0369a1;     /* links, accents */
+  --color-tide: #0891b2;
+  --color-lagoon: #0d9488;
+}
+
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
+  background-color: var(--color-canvas);
+  /* Soft sky light in one corner, aqua in the other */
+  background-image:
+    radial-gradient(circle at 8% 0%, #d3eefa 0, transparent 32%),
+    radial-gradient(circle at 96% 8%, #d2f4ee 0, transparent 28%);
+  background-attachment: fixed;
+  color: var(--color-ink);
+}
+
+/* Headline text in the sky -> aqua gradient */
+@utility text-wave {
+  background: linear-gradient(90deg, #0369a1, #0891b2 55%, #0d9488);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* Small mono labels like NEXT APPOINTMENT */
+@utility eyebrow {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-muted);
+}
+
+/* The heartbeat line drawing itself */
+@keyframes pulse-draw {
+  from { stroke-dashoffset: 1400; }
+  to { stroke-dashoffset: 0; }
+}
+.pulse-draw {
+  stroke-dasharray: 1400;
+  animation: pulse-draw 3.2s ease-out infinite;
+}
+/* People who turn off animations in their system settings get a still line */
+@media (prefers-reduced-motion: reduce) {
+  .pulse-draw { animation: none; stroke-dasharray: none; }
 }

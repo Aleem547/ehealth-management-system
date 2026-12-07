@@ -1,21 +1,33 @@
 import type { Metadata } from "next";
-import { Header } from "@/components/Header";
+import { Inter_Tight, JetBrains_Mono } from "next/font/google";
+import { AppFrame } from "@/components/AppFrame";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
+// Next.js downloads the fonts at build time and serves them itself:
+// no request to Google from the visitor's browser
+const sans = Inter_Tight({
+  subsets: ["latin"],
+  weight: ["300", "400", "500", "600"],
+  variable: "--font-inter-tight",
+});
+const mono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500"],
+  variable: "--font-jetbrains-mono",
+});
+
 export const metadata: Metadata = {
-  title: "Sunrise General Hospital",
-  description: "E-Healthcare Management System demo",
+  title: "Defence General Hospital",
+  description: "Hospital appointments with an AI booking assistant (portfolio project, fictional data)",
 };
 
-// The frame around every page: login state, then the header, then the page
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en">
-      <body className="min-h-screen font-sans antialiased">
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
+      <body className="min-h-screen font-sans text-ink antialiased">
         <AuthProvider>
-          <Header />
-          <main className="mx-auto max-w-5xl px-6 py-8">{children}</main>
+          <AppFrame>{children}</AppFrame>
         </AuthProvider>
       </body>
     </html>
