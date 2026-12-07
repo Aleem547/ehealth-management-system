@@ -101,11 +101,16 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     headers["Authorization"] = `Bearer ${session.token}`;
   }
 
-  const response = await fetch(`/api${path}`, {
-    method: options.method ?? "GET",
-    headers,
-    body: options.body === undefined ? undefined : JSON.stringify(options.body),
-  });
+  let response: Response;
+  try {
+    response = await fetch(`/api${path}`, {
+      method: options.method ?? "GET",
+      headers,
+      body: options.body === undefined ? undefined : JSON.stringify(options.body),
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the server. Is it running?");
+  }
 
   // The token expired or was rejected: log out and go to the login page
   if (response.status === 401 && session) {
@@ -113,15 +118,34 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     window.location.href = "/login";
   }
 
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  const data = await readJson(response);
 
   if (!response.ok) {
     throw new ApiError(
       response.status,
-      data?.detail ?? `Request failed (${response.status})`,
+      data?.detail ?? fallbackMessage(response.status),
       data?.errors ?? {},
     );
   }
   return data as T;
+}
+
+// Errors from the forwarding itself (e.g. a timeout) come back as plain text, not JSON
+async function readJson(response: Response) {
+  const text = await response.text();
+  if (!text) {
+    return null;
+  }
+  try {
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+}
+
+function fallbackMessage(status: number): string {
+  if (status === 504 || status === 500) {
+    return "The server took too long or failed to answer. Please try again in a moment.";
+  }
+  return `Request failed (${status})`;
 }

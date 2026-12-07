@@ -9,6 +9,11 @@ const nextConfig: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
   },
+  experimental: {
+    // The local AI model can take a few minutes on a CPU, especially on its first
+    // request. The default limit of 30 seconds would cut those answers off.
+    proxyTimeout: 300_000,
+  },
 };
 
 export default nextConfig;

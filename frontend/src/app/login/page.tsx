@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ApiError, homeFor } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -61,6 +62,9 @@ export default function LoginPage() {
           {busy ? "Logging in…" : "Log in"}
         </button>
       </form>
+      <p className="mt-6 text-center text-sm text-slate-600">
+        New patient? <Link href="/register" className="text-teal-700 hover:underline">Create an account</Link>
+      </p>
     </div>
   );
 }
