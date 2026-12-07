@@ -5,8 +5,9 @@ import { usePathname } from "next/navigation";
 
 const LINKS = [
   { href: "/patient", label: "My appointments" },
-  { href: "/patient/assistant", label: "Ask a question" },
+  { href: "/patient/new", label: "Book an appointment" },
   { href: "/patient/book", label: "Book with the assistant" },
+  { href: "/patient/assistant", label: "Ask a question" },
 ];
 
 export function PatientNav() {
