@@ -1,0 +1,79 @@
+name: CI
+
+# Run on every push to main, and on every pull request
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# If a newer push arrives while CI is still running, cancel the old run
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    name: Backend tests
+    runs-on: ubuntu-latest
+    env:
+      # application.yaml reads these from .env on a laptop. There is no .env here.
+      # The tests start their own database with Testcontainers and set their own
+      # admin and JWT values, so these only need to exist, not be real.
+      DB_PASSWORD: not-used-in-tests
+      ADMIN_EMAIL: admin@ci.local
+      ADMIN_PASSWORD: not-used-in-tests
+      JWT_SECRET: Y2ktb25seS1zZWNyZXQta2V5LTMyLWJ5dGVzLWxvbmch
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          # Keeps downloaded libraries between runs, so later runs are faster
+          cache: maven
+
+      # Files committed from Windows lose their "can be run" flag
+      - name: Make the Maven wrapper runnable
+        run: chmod +x mvnw
+
+      - name: Build and run all tests
+        run: ./mvnw -B verify
+
+  frontend:
+    name: Frontend build
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install exactly what package-lock.json lists
+        run: npm ci
+
+      # Also type-checks every TypeScript file
+      - name: Production build
+        run: npm run build
+
+  docker:
+    name: Docker images build
+    runs-on: ubuntu-latest
+    # Only worth trying once the code itself is known to be good
+    needs: [backend, frontend]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the backend image
+        run: docker build -t ehealth-app .
+
+      - name: Build the frontend image
+        run: docker build -t ehealth-web --build-arg BACKEND_URL=http://app:8080 frontend
