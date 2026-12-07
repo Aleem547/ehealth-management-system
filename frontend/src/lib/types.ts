@@ -60,3 +60,21 @@ export interface AgentResponse {
   proposal: BookingProposal | null;
   steps: string[];
 }
+
+export interface Patient {
+  id: number;
+  firstName: string;
+  lastName: string;
+  dateOfBirth: string;
+  age: number;
+  gender: "MALE" | "FEMALE" | "OTHER";
+  bloodGroup: string | null;
+  email: string | null;
+  phone: string;
+  address: {
+    addressLine: string | null;
+    city: string | null;
+    state: string | null;
+    postalCode: string | null;
+  } | null;
+}
