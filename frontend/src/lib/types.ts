@@ -43,3 +43,20 @@ export interface Doctor {
   email: string;
   phone: string | null;
 }
+
+// A booking the agent prepared but did NOT make
+export interface BookingProposal {
+  patientId: number;
+  doctorId: number;
+  doctorName: string;
+  startsAt: string;
+  durationMinutes: number;
+  date: string;
+  time: string;
+}
+
+export interface AgentResponse {
+  reply: string;
+  proposal: BookingProposal | null;
+  steps: string[];
+}
