@@ -24,6 +24,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     Page<Appointment> findByPatientIdOrderByStartsAtDesc(Long patientId, Pageable pageable);
 
     // "Has this patient ever had an appointment with this doctor?"
+    // A patient's past visits, newest first, with their doctors in the same query
+    @EntityGraph(attributePaths = {"doctor"})
+    List<Appointment> findByPatientIdAndStatusOrderByStartsAtDesc(Long patientId, AppointmentStatus status);
+
     // Spring turns "exists" into a query that stops at the first match.
     boolean existsByDoctorIdAndPatientId(Long doctorId, Long patientId);
 }

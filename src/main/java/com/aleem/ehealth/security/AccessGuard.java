@@ -84,6 +84,14 @@ public class AccessGuard {
         }
     }
 
+    // Medical notes are written only by the doctor who saw the patient: not even an admin
+    public void requireCanWriteRecord(Appointment appointment) {
+        CurrentUser user = currentUser();
+        if (!user.isDoctor(appointment.getDoctor().getId())) {
+            throw new AccessDeniedException("Only the appointment's doctor can write its medical record");
+        }
+    }
+
     public void requireCanViewSchedule(Long doctorId) {
         CurrentUser user = currentUser();
         if (!user.isAdmin() && !user.isDoctor(doctorId)) {

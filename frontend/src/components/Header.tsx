@@ -10,6 +10,7 @@ import { PulseIcon } from "./Pulse";
 const LINKS: Record<Role, { href: string; label: string }[]> = {
   PATIENT: [
     { href: "/patient", label: "Home" },
+    { href: "/patient/records", label: "My records" },
     { href: "/patient/doctors", label: "Find a doctor" },
     { href: "/patient/new", label: "Book a time" },
     { href: "/patient/book", label: "AI booking" },

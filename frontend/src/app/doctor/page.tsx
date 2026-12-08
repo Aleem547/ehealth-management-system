@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { FinishVisitForm } from "@/components/FinishVisitForm";
 import { Pulse } from "@/components/Pulse";
 import { RequireRole } from "@/components/RequireRole";
 import { api } from "@/lib/api";
@@ -15,7 +16,7 @@ import {
   mondayOf,
   startOfHospitalDay,
 } from "@/lib/format";
-import type { Appointment, Patient } from "@/lib/types";
+import type { Appointment, MedicalRecord, Patient } from "@/lib/types";
 
 export default function DoctorHome() {
   return (
@@ -47,6 +48,13 @@ function WeekSchedule() {
   // Patient details already opened, so a second click doesn't ask the backend again
   const [patients, setPatients] = useState<Record<number, Patient>>({});
   const [detailError, setDetailError] = useState<string | null>(null);
+  // The visit whose record the doctor is writing, if any
+  const [finishing, setFinishing] = useState<Appointment | null>(null);
+
+  function finish(appointment: Appointment) {
+    select(appointment);
+    setFinishing(appointment);
+  }
 
   const load = useCallback(async () => {
     const from = encodeURIComponent(startOfHospitalDay(weekStart));
@@ -63,15 +71,6 @@ function WeekSchedule() {
   useEffect(() => {
     load();
   }, [load]);
-
-  async function complete(appointment: Appointment) {
-    try {
-      await api(`/appointments/${appointment.id}/complete`, { method: "POST" });
-      await load();
-    } catch (e) {
-      setError(errorMessage(e));
-    }
-  }
 
   // Opening a patient's details is a look at their records, so the backend
   // writes it to the audit log. We only fetch when the doctor actually asks.
@@ -170,7 +169,7 @@ function WeekSchedule() {
                         appointment={a}
                         selected={a.id === selectedId}
                         onSelect={() => select(a)}
-                        onComplete={() => complete(a)}
+                        onComplete={() => finish(a)}
                       />
                     ))
                   )}
@@ -184,9 +183,21 @@ function WeekSchedule() {
           appointment={selected}
           patient={selected ? (patients[selected.patientId] ?? null) : null}
           error={detailError}
-          onComplete={() => selected && complete(selected)}
+          onComplete={() => selected && finish(selected)}
         />
       </div>
+
+      {finishing && (
+        <FinishVisitForm
+          key={finishing.id}
+          appointment={finishing}
+          onCancel={() => setFinishing(null)}
+          onSaved={() => {
+            setFinishing(null);
+            load();
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -224,7 +235,7 @@ function ScheduleRow({
       </span>
       {appointment.status === "SCHEDULED" && (
         <button onClick={onComplete} className="min-h-11 rounded-full border border-line px-4 text-sm hover:border-tide">
-          Mark completed
+          Finish visit
         </button>
       )}
     </div>
@@ -287,17 +298,75 @@ function PatientPanel({
             </dl>
           )}
 
+          <PatientHistory key={appointment.patientId} patientId={appointment.patientId} />
+
           {appointment.status === "SCHEDULED" && (
             <button
               onClick={onComplete}
               className="min-h-12 rounded-full bg-white font-medium text-ocean hover:bg-sky-50"
             >
-              Mark completed
+              Finish visit
             </button>
           )}
           <p className="text-xs leading-relaxed text-sky-100">Opening these details is recorded in the audit log.</p>
         </>
       )}
     </aside>
+  );
+}
+
+
+// The patient's earlier visits with any doctor. Loaded only when asked: every look is audited.
+function PatientHistory({ patientId }: { patientId: number }) {
+  const [records, setRecords] = useState<MedicalRecord[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  async function load() {
+    setBusy(true);
+    try {
+      setRecords(await api<MedicalRecord[]>(`/patients/${patientId}/records`));
+    } catch (e) {
+      setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (error) {
+    return <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>;
+  }
+  if (!records) {
+    return (
+      <button
+        onClick={load}
+        disabled={busy}
+        className="min-h-11 rounded-full border border-white/30 text-sm hover:bg-white/10 disabled:opacity-50"
+      >
+        {busy ? "Loading…" : "Show medical history"}
+      </button>
+    );
+  }
+  return (
+    <div className="flex flex-col gap-2">
+      <span className="font-mono text-[10px] uppercase tracking-[0.12em] text-sky-200">
+        Medical history · {records.length} {records.length === 1 ? "visit" : "visits"}
+      </span>
+      {records.length === 0 && <p className="text-sm text-sky-100">No completed visits yet.</p>}
+      {records.map((r) => (
+        <div key={r.appointmentId} className="rounded-2xl bg-white/10 px-3.5 py-3 text-sm">
+          <div className="flex justify-between gap-2">
+            <span>{formatDay(hospitalDateOf(r.startsAt))}</span>
+            <span className="text-sky-100">{r.doctorName}</span>
+          </div>
+          {r.record?.diagnosis && <p className="mt-1 font-medium">{r.record.diagnosis}</p>}
+          {r.record && r.record.prescriptions.length > 0 && (
+            <p className="mt-1 text-sky-100">
+              {r.record.prescriptions.map((p) => `${p.medicine} ${p.dose}`).join(" · ")}
+            </p>
+          )}
+        </div>
+      ))}
+    </div>
   );
 }

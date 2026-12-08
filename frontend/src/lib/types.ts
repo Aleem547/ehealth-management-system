@@ -88,3 +88,39 @@ export interface Department {
   keywords: string[];
   doctorCount: number;
 }
+
+
+// GET /api/patients/{id}/records (MedicalRecordResponse.java): one completed visit
+export interface PrescriptionLine {
+  medicine: string;
+  dose: string;
+  frequency: string;
+  duration: string;
+  instructions: string | null;
+}
+
+export interface LabLine {
+  testName: string;
+  result: string;
+  unit: string | null;
+  referenceRange: string | null;
+  takenOn: string;
+}
+
+export interface MedicalRecord {
+  appointmentId: number;
+  startsAt: string;
+  doctorId: number;
+  doctorName: string;
+  specialization: string;
+  reason: string | null;
+  // null when the visit was completed without notes
+  record: {
+    diagnosis: string | null;
+    notes: string;
+    followUp: string | null;
+    writtenAt: string;
+    prescriptions: PrescriptionLine[];
+    labResults: LabLine[];
+  } | null;
+}
