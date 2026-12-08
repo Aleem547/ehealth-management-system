@@ -1,6 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { PulseArrow } from "@/components/Pulse";
 import { RequireRole } from "@/components/RequireRole";
 import { api, ApiError } from "@/lib/api";
 import { errorMessage, formatDateTime } from "@/lib/format";
@@ -25,32 +26,72 @@ const TABS: { id: Tab; label: string }[] = [
   { id: "audit", label: "Audit log" },
 ];
 
+const inputClass =
+  "mt-1.5 min-h-11 w-full rounded-2xl border border-line bg-white px-4 text-sm outline-none focus:border-tide focus:ring-4 focus:ring-sky-100";
+
 export default function AdminHome() {
   const [tab, setTab] = useState<Tab>("doctors");
 
   return (
     <RequireRole role="ADMIN">
-      <h1 className="mb-6 text-2xl font-semibold">Administration</h1>
-      <nav className="mb-8 flex gap-2 border-b border-slate-200">
-        {TABS.map((t) => (
-          <button
-            key={t.id}
-            onClick={() => setTab(t.id)}
-            className={`-mb-px border-b-2 px-3 py-2 text-sm ${
-              tab === t.id
-                ? "border-teal-600 font-medium text-teal-700"
-                : "border-transparent text-slate-600 hover:text-slate-900"
-            }`}
-          >
-            {t.label}
-          </button>
-        ))}
-      </nav>
-      {tab === "doctors" && <Doctors />}
-      {tab === "patients" && <Patients />}
-      {tab === "audit" && <AuditLog />}
+      <div className="flex flex-col gap-8">
+        <header className="flex flex-wrap items-end justify-between gap-5">
+          <div className="flex flex-col gap-2.5">
+            <span className="eyebrow">Administration</span>
+            <h1 className="text-4xl font-light leading-[1.04] tracking-[-0.035em] sm:text-5xl">
+              Doctors, patients
+              <br />
+              <span className="text-wave">and every look at a record.</span>
+            </h1>
+          </div>
+          <div role="tablist" className="flex gap-1 rounded-full border border-line bg-white p-1">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                role="tab"
+                aria-selected={tab === t.id}
+                onClick={() => setTab(t.id)}
+                className={`min-h-10 rounded-full px-5 text-sm transition-colors ${
+                  tab === t.id ? "bg-ocean font-medium text-white" : "hover:bg-canvas"
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
+          </div>
+        </header>
+        {tab === "doctors" && <Doctors />}
+        {tab === "patients" && <Patients />}
+        {tab === "audit" && <AuditLog />}
+      </div>
     </RequireRole>
   );
+}
+
+// A white rounded card holding a table; wide tables scroll sideways on a phone
+function TableCard({ head, children }: { head: string[]; children: ReactNode }) {
+  return (
+    <div className="overflow-x-auto rounded-3xl border border-line bg-white">
+      <table className="w-full min-w-[560px] text-sm">
+        <thead>
+          <tr className="text-left">
+            {head.map((h) => (
+              <th key={h} className="px-5 pb-3 pt-5 font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted">
+                {h}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>{children}</tbody>
+      </table>
+    </div>
+  );
+}
+
+const cell = "border-t border-line-soft px-5 py-3.5";
+
+function ErrorNote({ message }: { message: string }) {
+  return <p className="rounded-2xl bg-red-50 px-4 py-3 text-red-700">{message}</p>;
 }
 
 function Doctors() {
@@ -71,29 +112,24 @@ function Doctors() {
   }, [load]);
 
   return (
-    <div className="grid gap-8 md:grid-cols-[2fr_1fr]">
-      <section>
-        {error && <p className="rounded-md bg-red-50 px-4 py-3 text-red-700">{error}</p>}
-        {!doctors && !error && <p className="text-slate-500">Loading…</p>}
+    <div className="flex flex-wrap items-start gap-5">
+      <section className="flex min-w-0 flex-[999_1_480px] flex-col gap-3">
+        {error && <ErrorNote message={error} />}
+        {!doctors && !error && <p className="text-muted">Loading…</p>}
         {doctors && (
-          <table className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
-            <thead className="bg-slate-50 text-left text-slate-600">
-              <tr>
-                <th className="px-4 py-2">Name</th>
-                <th className="px-4 py-2">Specialization</th>
-                <th className="px-4 py-2">Email</th>
+          <TableCard head={["Name", "Specialization", "Email"]}>
+            {doctors.map((d) => (
+              <tr key={d.id}>
+                <td className={cell}>
+                  Dr. {d.firstName} {d.lastName}
+                </td>
+                <td className={cell}>
+                  <span className="rounded-full bg-[#e6f6f3] px-2.5 py-1 text-xs text-lagoon">{d.specialization}</span>
+                </td>
+                <td className={`${cell} text-muted`}>{d.email}</td>
               </tr>
-            </thead>
-            <tbody>
-              {doctors.map((d) => (
-                <tr key={d.id} className="border-t border-slate-100">
-                  <td className="px-4 py-2">Dr. {d.firstName} {d.lastName}</td>
-                  <td className="px-4 py-2">{d.specialization}</td>
-                  <td className="px-4 py-2 text-slate-600">{d.email}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+            ))}
+          </TableCard>
         )}
       </section>
       <AddDoctorForm onAdded={load} />
@@ -107,6 +143,7 @@ function AddDoctorForm({ onAdded }: { onAdded: () => void }) {
   const [error, setError] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
 
   function update(field: keyof typeof empty, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -117,6 +154,7 @@ function AddDoctorForm({ onAdded }: { onAdded: () => void }) {
     setError(null);
     setFieldErrors({});
     setDone(null);
+    setBusy(true);
     try {
       await api<Doctor>("/doctors", { method: "POST", body: { ...form, phone: form.phone || null } });
       setDone(`Dr. ${form.firstName} ${form.lastName} can now log in.`);
@@ -127,39 +165,52 @@ function AddDoctorForm({ onAdded }: { onAdded: () => void }) {
       if (e instanceof ApiError) {
         setFieldErrors(e.fieldErrors);
       }
+    } finally {
+      setBusy(false);
     }
   }
 
-  const input = "mt-1 w-full rounded-md border border-slate-300 px-3 py-1.5 text-sm";
-  const fields: { key: keyof typeof empty; label: string; type?: string; required?: boolean }[] = [
-    { key: "firstName", label: "First name", required: true },
-    { key: "lastName", label: "Last name", required: true },
-    { key: "specialization", label: "Specialization", required: true },
-    { key: "email", label: "Email", type: "email", required: true },
-    { key: "phone", label: "Phone (optional)" },
-    { key: "password", label: "First password (8+ characters)", type: "password", required: true },
+  // autoComplete stops the browser from filling in the admin's own login here
+  const fields: { key: keyof typeof empty; label: string; type?: string; required?: boolean; autoComplete: string }[] = [
+    { key: "firstName", label: "First name", required: true, autoComplete: "off" },
+    { key: "lastName", label: "Last name", required: true, autoComplete: "off" },
+    { key: "specialization", label: "Specialization", required: true, autoComplete: "off" },
+    { key: "email", label: "Email", type: "email", required: true, autoComplete: "off" },
+    { key: "phone", label: "Phone · optional", autoComplete: "off" },
+    { key: "password", label: "First password · 8+ characters", type: "password", required: true, autoComplete: "new-password" },
   ];
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-3 rounded-lg border border-slate-200 bg-white p-5">
-      <h2 className="font-semibold">Add a doctor</h2>
+    <form
+      onSubmit={handleSubmit}
+      autoComplete="off"
+      className="flex flex-[1_1_300px] flex-col gap-3 rounded-3xl border border-line bg-white p-6"
+    >
+      <span className="eyebrow">New doctor</span>
+      <h2 className="text-2xl font-light tracking-tight">Add a doctor</h2>
       {fields.map((field) => (
         <label key={field.key} className="block">
-          <span className="text-xs text-slate-600">{field.label}</span>
+          <span className="eyebrow">{field.label}</span>
           <input
             type={field.type ?? "text"}
             required={field.required}
+            autoComplete={field.autoComplete}
             value={form[field.key]}
             onChange={(e) => update(field.key, e.target.value)}
-            className={input}
+            className={inputClass}
           />
-          {fieldErrors[field.key] && <span className="text-xs text-red-600">{fieldErrors[field.key]}</span>}
+          {fieldErrors[field.key] && <span className="mt-1 block text-xs text-red-700">{fieldErrors[field.key]}</span>}
         </label>
       ))}
-      {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {done && <p className="rounded-md bg-teal-50 px-3 py-2 text-sm text-teal-800">{done}</p>}
-      <button type="submit" className="w-full rounded-md bg-teal-600 py-2 text-sm font-medium text-white hover:bg-teal-700">
-        Add doctor
+      {error && <p className="rounded-2xl bg-red-50 px-4 py-2.5 text-sm text-red-700">{error}</p>}
+      {done && <p className="rounded-2xl bg-[#e6f6f3] px-4 py-2.5 text-sm text-[#115e59]">{done}</p>}
+      <button
+        type="submit"
+        disabled={busy}
+        className="mt-1 inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-ocean font-medium text-white hover:bg-ink disabled:opacity-50"
+      >
+        {busy ? "Adding…" : "Add doctor"}
+        {!busy && <PulseArrow className="h-3 w-5" />}
       </button>
     </form>
   );
@@ -176,34 +227,25 @@ function Patients() {
   }, []);
 
   if (error) {
-    return <p className="rounded-md bg-red-50 px-4 py-3 text-red-700">{error}</p>;
+    return <ErrorNote message={error} />;
   }
   if (!patients) {
-    return <p className="text-slate-500">Loading…</p>;
+    return <p className="text-muted">Loading…</p>;
   }
   return (
-    <table className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
-      <thead className="bg-slate-50 text-left text-slate-600">
-        <tr>
-          <th className="px-4 py-2">Id</th>
-          <th className="px-4 py-2">Name</th>
-          <th className="px-4 py-2">Age</th>
-          <th className="px-4 py-2">Blood group</th>
-          <th className="px-4 py-2">Phone</th>
+    <TableCard head={["Id", "Name", "Age", "Blood group", "Phone"]}>
+      {patients.map((p) => (
+        <tr key={p.id}>
+          <td className={`${cell} font-mono text-xs text-muted`}>{p.id}</td>
+          <td className={cell}>
+            {p.firstName} {p.lastName}
+          </td>
+          <td className={cell}>{p.age}</td>
+          <td className={cell}>{p.bloodGroup ?? "—"}</td>
+          <td className={`${cell} text-muted`}>{p.phone}</td>
         </tr>
-      </thead>
-      <tbody>
-        {patients.map((p) => (
-          <tr key={p.id} className="border-t border-slate-100">
-            <td className="px-4 py-2 text-slate-500">{p.id}</td>
-            <td className="px-4 py-2">{p.firstName} {p.lastName}</td>
-            <td className="px-4 py-2">{p.age}</td>
-            <td className="px-4 py-2">{p.bloodGroup ?? "-"}</td>
-            <td className="px-4 py-2">{p.phone}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+      ))}
+    </TableCard>
   );
 }
 
@@ -232,56 +274,59 @@ function AuditLog() {
     load(patientFilter.trim());
   }
 
-  return (
-    <div className="space-y-4">
-      <p className="text-sm text-slate-600">
-        Every look at a patient&apos;s records, including blocked attempts. Entries can never be changed or deleted.
-      </p>
-      <form onSubmit={handleFilter} className="flex gap-2">
-        <input
-          value={patientFilter}
-          onChange={(e) => setPatientFilter(e.target.value)}
-          inputMode="numeric"
-          placeholder="Patient id, e.g. 2"
-          className="w-48 rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm"
-        />
-        <button type="submit" className="rounded-md border border-slate-300 bg-white px-3 py-1.5 text-sm hover:bg-slate-50">
-          Filter
-        </button>
-      </form>
+  const denied = entries?.filter((e) => e.outcome === "DENIED").length ?? 0;
 
-      {error && <p className="rounded-md bg-red-50 px-4 py-3 text-red-700">{error}</p>}
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <p className="max-w-xl text-sm leading-relaxed text-muted">
+          Every look at a patient&apos;s records, including blocked attempts. Entries can never be changed or
+          deleted.
+          {entries && denied > 0 && <span className="text-red-700"> {denied} blocked in this list.</span>}
+        </p>
+        <form onSubmit={handleFilter} className="flex gap-2 rounded-full border border-line bg-white p-1 pl-4">
+          <label htmlFor="audit-patient" className="sr-only">
+            Patient id
+          </label>
+          <input
+            id="audit-patient"
+            value={patientFilter}
+            onChange={(e) => setPatientFilter(e.target.value)}
+            inputMode="numeric"
+            placeholder="Patient id, e.g. 3"
+            className="min-h-10 w-40 bg-transparent text-sm outline-none"
+          />
+          <button type="submit" className="min-h-10 rounded-full bg-ocean px-5 text-sm font-medium text-white hover:bg-ink">
+            Filter
+          </button>
+        </form>
+      </div>
+
+      {error && <ErrorNote message={error} />}
+      {!entries && !error && <p className="text-muted">Loading…</p>}
       {entries && (
-        <table className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
-          <thead className="bg-slate-50 text-left text-slate-600">
-            <tr>
-              <th className="px-4 py-2">When</th>
-              <th className="px-4 py-2">Who</th>
-              <th className="px-4 py-2">Action</th>
-              <th className="px-4 py-2">Patient</th>
-              <th className="px-4 py-2">Outcome</th>
+        <TableCard head={["When", "Who", "Action", "Patient", "Outcome"]}>
+          {entries.map((entry) => (
+            <tr key={entry.id}>
+              <td className={`${cell} whitespace-nowrap`}>{formatDateTime(entry.occurredAt)}</td>
+              <td className={cell}>
+                {entry.role.charAt(0) + entry.role.slice(1).toLowerCase()}
+                <span className="text-muted"> · account {entry.accountId}</span>
+              </td>
+              <td className={`${cell} font-mono text-xs`}>{entry.action}</td>
+              <td className={`${cell} font-mono text-xs`}>{entry.patientId ?? "—"}</td>
+              <td className={cell}>
+                <span
+                  className={`font-mono text-[11px] uppercase tracking-[0.12em] ${
+                    entry.outcome === "ALLOWED" ? "text-[#2f8a5e]" : "text-red-700"
+                  }`}
+                >
+                  {entry.outcome.toLowerCase()}
+                </span>
+              </td>
             </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry) => (
-              <tr key={entry.id} className="border-t border-slate-100">
-                <td className="px-4 py-2 whitespace-nowrap">{formatDateTime(entry.occurredAt)}</td>
-                <td className="px-4 py-2">{entry.role.toLowerCase()} (account {entry.accountId})</td>
-                <td className="px-4 py-2 font-mono text-xs">{entry.action}</td>
-                <td className="px-4 py-2">{entry.patientId ?? "-"}</td>
-                <td className="px-4 py-2">
-                  <span
-                    className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-                      entry.outcome === "ALLOWED" ? "bg-teal-50 text-teal-700" : "bg-red-50 text-red-700"
-                    }`}
-                  >
-                    {entry.outcome.toLowerCase()}
-                  </span>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+          ))}
+        </TableCard>
       )}
     </div>
   );
