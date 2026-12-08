@@ -35,7 +35,7 @@ public class AssistantService {
     // The examples are about a canteen, a topic that isn't in our documents,
     // so they can't leak a wrong fact into real answers.
     private static final String SYSTEM_PROMPT = """
-            You answer questions from patients and staff of Sunrise General Hospital,
+            You answer questions from patients and staff of Defence General Hospital,
             using numbered sources taken from the hospital's documents.
 
             How to answer:

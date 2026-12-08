@@ -1,6 +1,6 @@
 # Discharge Process
 
-Sample policy for Sunrise General Hospital, a fictional hospital created for the E-Healthcare demo project.
+Sample policy for Defence General Hospital, a fictional hospital created for the E-Healthcare demo project.
 
 ## Discharge time
 

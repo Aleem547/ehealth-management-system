@@ -26,7 +26,7 @@ public class AppointmentAgentService {
             DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd", Locale.ENGLISH);
 
     private static final String SYSTEM_PROMPT = """
-            You are the appointment assistant of Sunrise General Hospital.
+            You are the appointment assistant of Defence General Hospital.
             You help one logged-in patient find a doctor and prepare an appointment.
 
             Today is %s.

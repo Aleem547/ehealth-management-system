@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml)
 
-A hospital appointment system for a fictional hospital, **Sunrise General Hospital**, with two AI features that run fully locally:
+A hospital appointment system for a fictional hospital, **Defence General Hospital**, with two AI features that run fully locally:
 
 - **Hospital assistant (RAG):** answers questions about hospital policies from the hospital's own documents, cites its sources, and refuses when the documents don't cover the question or when the question is medical.
 - **Booking agent:** a patient writes "book me with a cardiologist next Monday morning", and the agent searches doctors, checks free slots and **proposes** a booking. Nothing is booked until the patient presses Confirm.
