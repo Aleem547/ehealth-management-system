@@ -16,7 +16,9 @@ import org.springframework.context.annotation.Import;
                 "app.jwt.secret=dGVzdC1vbmx5LXNlY3JldC1rZXktMzItYnl0ZXMhISE=",
                 "app.jwt.expiry=1h",
                 // Tests have no Ollama, so don't embed documents on startup
-                "app.knowledge.ingest-on-startup=false"
+                "app.knowledge.ingest-on-startup=false",
+                // Tests create exactly the doctors they need
+                "app.demo.seed-doctors=false"
         })
 @Import(TestcontainersConfig.class)
 public abstract class IntegrationTestBase {

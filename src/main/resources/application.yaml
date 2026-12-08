@@ -57,6 +57,9 @@ app:
     # Chunks less similar than this are ignored. Measured: off-topic questions scored
     # at most 0.626, the weakest real answer 0.723 (Phase 6 eval, 33 cases).
     min-similarity: 0.65
+  demo:
+    # Add one fictional doctor to each department that has none (see DemoDoctorsInitializer)
+    seed-doctors: true
   clinic:
     # The fictional hospital's outpatient hours, matching appointment-policy.md
     zone: Asia/Kolkata

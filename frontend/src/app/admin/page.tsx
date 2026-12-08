@@ -5,7 +5,7 @@ import { PulseArrow } from "@/components/Pulse";
 import { RequireRole } from "@/components/RequireRole";
 import { api, ApiError } from "@/lib/api";
 import { errorMessage, formatDateTime } from "@/lib/format";
-import type { Doctor, Page, Patient } from "@/lib/types";
+import type { Department, Doctor, Page, Patient } from "@/lib/types";
 
 // What GET /api/audit returns for each entry
 interface AuditEntry {
@@ -144,6 +144,14 @@ function AddDoctorForm({ onAdded }: { onAdded: () => void }) {
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
   const [done, setDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // The departments, so a doctor is always added to one the doctor finder knows
+  const [departments, setDepartments] = useState<Department[]>([]);
+
+  useEffect(() => {
+    api<Department[]>("/departments")
+      .then(setDepartments)
+      .catch((e) => setError(errorMessage(e)));
+  }, []);
 
   function update(field: keyof typeof empty, value: string) {
     setForm((previous) => ({ ...previous, [field]: value }));
@@ -174,7 +182,7 @@ function AddDoctorForm({ onAdded }: { onAdded: () => void }) {
   const fields: { key: keyof typeof empty; label: string; type?: string; required?: boolean; autoComplete: string }[] = [
     { key: "firstName", label: "First name", required: true, autoComplete: "off" },
     { key: "lastName", label: "Last name", required: true, autoComplete: "off" },
-    { key: "specialization", label: "Specialization", required: true, autoComplete: "off" },
+    { key: "specialization", label: "Department", required: true, autoComplete: "off" },
     { key: "email", label: "Email", type: "email", required: true, autoComplete: "off" },
     { key: "phone", label: "Phone · optional", autoComplete: "off" },
     { key: "password", label: "First password · 8+ characters", type: "password", required: true, autoComplete: "new-password" },
@@ -191,14 +199,30 @@ function AddDoctorForm({ onAdded }: { onAdded: () => void }) {
       {fields.map((field) => (
         <label key={field.key} className="block">
           <span className="eyebrow">{field.label}</span>
-          <input
-            type={field.type ?? "text"}
-            required={field.required}
-            autoComplete={field.autoComplete}
-            value={form[field.key]}
-            onChange={(e) => update(field.key, e.target.value)}
-            className={inputClass}
-          />
+          {field.key === "specialization" ? (
+            <select
+              required
+              value={form.specialization}
+              onChange={(e) => update("specialization", e.target.value)}
+              className={inputClass}
+            >
+              <option value="">Choose a department</option>
+              {departments.map((d) => (
+                <option key={d.id} value={d.name}>
+                  {d.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type={field.type ?? "text"}
+              required={field.required}
+              autoComplete={field.autoComplete}
+              value={form[field.key]}
+              onChange={(e) => update(field.key, e.target.value)}
+              className={inputClass}
+            />
+          )}
           {fieldErrors[field.key] && <span className="mt-1 block text-xs text-red-700">{fieldErrors[field.key]}</span>}
         </label>
       ))}

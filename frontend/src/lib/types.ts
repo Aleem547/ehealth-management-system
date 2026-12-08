@@ -78,3 +78,13 @@ export interface Patient {
     postalCode: string | null;
   } | null;
 }
+
+// GET /api/departments (DepartmentResponse.java)
+export interface Department {
+  id: number;
+  name: string;
+  description: string;
+  // Everyday words patients use, e.g. "skin" for Dermatology
+  keywords: string[];
+  doctorCount: number;
+}

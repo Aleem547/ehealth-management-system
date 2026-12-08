@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Pulse, PulseArrow } from "@/components/Pulse";
 import { RequireRole } from "@/components/RequireRole";
 import { api } from "@/lib/api";
@@ -34,7 +35,10 @@ const monthShort = new Intl.DateTimeFormat("en-IN", { timeZone: "UTC", month: "s
 export default function NewAppointmentPage() {
   return (
     <RequireRole role="PATIENT">
-      <BookingFlow />
+      {/* useSearchParams needs a Suspense boundary, or Next.js refuses to pre-render the page */}
+      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <BookingFlow />
+      </Suspense>
     </RequireRole>
   );
 }
@@ -44,10 +48,18 @@ function BookingFlow() {
   const { session } = useAuth();
   const today = hospitalToday();
 
-  const [step, setStep] = useState<Step>(1);
+  // The doctor finder links here as /patient/new?doctor=12: start at "pick a day" for that doctor.
+  // useSearchParams, not window.location: during an in-app link click the page is drawn
+  // before the address bar changes, so window.location would still show the old address.
+  const searchParams = useSearchParams();
+  const [preselected] = useState(() => {
+    const id = Number(searchParams.get("doctor"));
+    return Number.isInteger(id) && id > 0 ? id : null;
+  });
+  const [step, setStep] = useState<Step>(preselected ? 2 : 1);
   const [doctors, setDoctors] = useState<Doctor[] | null>(null);
   const [specialization, setSpecialization] = useState("");
-  const [doctorId, setDoctorId] = useState<number | null>(null);
+  const [doctorId, setDoctorId] = useState<number | null>(preselected);
   const [date, setDate] = useState<string | null>(null);
   const [slots, setSlots] = useState<FreeSlot[] | null>(null);
   const [chosen, setChosen] = useState<FreeSlot | null>(null);
