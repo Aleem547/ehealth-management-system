@@ -1,60 +1,82 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
-import { PatientNav } from "@/components/PatientNav";
+import { Pulse, PulseArrow } from "@/components/Pulse";
 import { RequireRole } from "@/components/RequireRole";
 import { api } from "@/lib/api";
-import { errorMessage, formatDateTime } from "@/lib/format";
+import { useAuth } from "@/lib/auth";
+import { errorMessage, formatDay, formatTime, hospitalDateOf } from "@/lib/format";
 import type { AgentResponse, Appointment, BookingProposal } from "@/lib/types";
+import { useStoredState } from "@/lib/useStoredState";
+
+type ProposalState = "open" | "booked" | "dismissed";
 
 interface Turn {
   message: string;
   response?: AgentResponse;
   error?: string;
+  // Remembered too, so a booked proposal can't be confirmed twice after coming back
+  proposalState?: ProposalState;
 }
 
 const EXAMPLES = [
   "Which dermatologists do you have?",
   "Does Dr. Rao have free time next Monday morning?",
-  "What appointments do I have coming up?",
+  "Book me with a cardiologist next Thursday at 10:00",
 ];
+
+const INTERRUPTED = "You left the page before the answer arrived. Please send it again.";
+
+// A turn still waiting when the page was left will never get its answer
+function revive(turns: Turn[]): Turn[] {
+  return turns.map((turn) => (turn.response || turn.error ? turn : { ...turn, error: INTERRUPTED }));
+}
 
 export default function BookPage() {
   return (
     <RequireRole role="PATIENT">
-      <PatientNav />
       <BookingChat />
     </RequireRole>
   );
 }
 
 function BookingChat() {
+  const { session } = useAuth();
+  const [turns, setTurns] = useStoredState<Turn[]>(`ehealth.chat.agent.${session?.patientId}`, [], revive);
   const [message, setMessage] = useState("");
-  const [turns, setTurns] = useState<Turn[]>([]);
-  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  // Waiting for an answer = the last turn has neither a response nor an error yet
+  const busy = turns.some((turn) => !turn.response && !turn.error);
+
+  // Keep the newest message in view
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
+  }, [turns.length]);
 
   async function send(text: string) {
     const trimmed = text.trim();
     if (!trimmed || busy) {
       return;
     }
-    setBusy(true);
     setMessage("");
     setTurns((previous) => [...previous, { message: trimmed }]);
 
-    let result: Turn;
+    let result: Partial<Turn>;
     try {
       const response = await api<AgentResponse>("/agent/appointments", {
         method: "POST",
         body: { message: trimmed },
       });
-      result = { message: trimmed, response };
+      result = { response, proposalState: response.proposal ? "open" : undefined };
     } catch (e) {
-      result = { message: trimmed, error: errorMessage(e) };
+      result = { error: errorMessage(e) };
     }
-    setTurns((previous) => [...previous.slice(0, -1), result]);
-    setBusy(false);
+    setTurns((previous) => previous.map((turn, i) => (i === previous.length - 1 ? { ...turn, ...result } : turn)));
+  }
+
+  function setProposalState(index: number, state: ProposalState) {
+    setTurns((previous) => previous.map((turn, i) => (i === index ? { ...turn, proposalState: state } : turn)));
   }
 
   function handleSubmit(event: FormEvent) {
@@ -63,23 +85,29 @@ function BookingChat() {
   }
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold">Book with the assistant</h1>
-        <p className="mt-1 text-sm text-slate-600">
-          Write the doctor (or kind of doctor), the day and the time in one message, for example:
-          <span className="italic"> &quot;Book me with a dermatologist next Thursday at 10:00&quot;</span>.
-          Nothing is booked until you press Confirm.
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
+      <section className="flex flex-col items-center gap-2.5 text-center">
+        <span className="eyebrow">AI booking · you always confirm</span>
+        <h1 className="text-4xl font-light leading-[1.04] tracking-[-0.03em] sm:text-5xl">
+          Who would you like <span className="text-wave">to see?</span>
+        </h1>
+        <p className="max-w-xl text-sm leading-relaxed text-muted">
+          Say the doctor (or kind of doctor), the day and the time in one message. Nothing is booked until you
+          press Confirm. Prefer to choose yourself?{" "}
+          <Link href="/patient/new" className="text-deep hover:underline">
+            Pick a time
+          </Link>
+          .
         </p>
-      </div>
+      </section>
 
       {turns.length === 0 && (
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap justify-center gap-2">
           {EXAMPLES.map((example) => (
             <button
               key={example}
               onClick={() => send(example)}
-              className="rounded-full border border-slate-300 bg-white px-3 py-1 text-sm text-slate-700 hover:border-teal-500"
+              className="min-h-10 rounded-full border border-line bg-white px-4 text-sm hover:border-tide"
             >
               {example}
             </button>
@@ -87,75 +115,121 @@ function BookingChat() {
         </div>
       )}
 
-      <ul className="space-y-6">
+      <ul className="flex flex-col gap-5">
         {turns.map((turn, index) => (
-          <li key={index} className="space-y-3">
-            <p className="ml-auto max-w-xl rounded-lg bg-teal-600 px-4 py-2 text-white">{turn.message}</p>
-            <AgentAnswer turn={turn} />
+          <li key={index} className="flex flex-col gap-3">
+            <p className="max-w-[80%] self-end rounded-[22px_22px_6px_22px] bg-ocean px-5 py-3 leading-relaxed text-white">
+              {turn.message}
+            </p>
+            <AgentAnswer turn={turn} onProposalChange={(state) => setProposalState(index, state)} />
           </li>
         ))}
       </ul>
+      <div ref={endRef} />
 
-      <form onSubmit={handleSubmit} className="flex gap-2">
+      <form
+        onSubmit={handleSubmit}
+        className="sticky bottom-4 flex gap-2 rounded-full border border-line bg-white/95 py-2 pl-6 pr-2 shadow-[0_12px_40px_-24px_rgba(12,74,110,0.45)] backdrop-blur"
+      >
+        <label htmlFor="agent-message" className="sr-only">
+          Message to the booking assistant
+        </label>
         <input
+          id="agent-message"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           maxLength={500}
-          placeholder="e.g. Book Dr. Rao next Monday at 15:30"
-          className="flex-1 rounded-md border border-slate-300 bg-white px-3 py-2"
+          placeholder="e.g. A dermatologist next Thursday morning"
+          className="min-h-11 min-w-0 flex-1 bg-transparent outline-none"
         />
         <button
           type="submit"
           disabled={busy || !message.trim()}
-          className="rounded-md bg-teal-600 px-5 py-2 font-medium text-white hover:bg-teal-700 disabled:opacity-50"
+          className="min-h-11 rounded-full bg-ocean px-6 font-medium text-white hover:bg-ink disabled:opacity-40"
         >
           Send
         </button>
       </form>
+
+      {turns.length > 0 && !busy && (
+        <button onClick={() => setTurns([])} className="min-h-11 self-center text-sm text-muted hover:text-ink">
+          Clear conversation
+        </button>
+      )}
     </div>
   );
 }
 
-function AgentAnswer({ turn }: { turn: Turn }) {
+// "searchDoctors(Rahul Verma)" -> { tool: "Search doctors", args: "Rahul Verma" }
+function parseStep(step: string): { tool: string; args: string } {
+  const open = step.indexOf("(");
+  const name = open > 0 ? step.slice(0, open) : step;
+  const args = open > 0 ? step.slice(open + 1, step.endsWith(")") ? -1 : undefined) : "";
+  const words = name.replace(/([A-Z])/g, " $1").toLowerCase();
+  return { tool: words.charAt(0).toUpperCase() + words.slice(1), args };
+}
+
+function AgentAnswer({ turn, onProposalChange }: { turn: Turn; onProposalChange: (state: ProposalState) => void }) {
   if (turn.error) {
-    return <p className="max-w-xl rounded-lg bg-red-50 px-4 py-3 text-red-700">{turn.error}</p>;
+    return <p className="rounded-2xl bg-red-50 px-5 py-3 text-red-700">{turn.error}</p>;
   }
   if (!turn.response) {
     return (
-      <p className="max-w-xl text-sm text-slate-500">
-        Checking doctors and free times… this can take a minute.
-      </p>
+      <div className="flex flex-col gap-2 rounded-3xl border border-line bg-white px-6 py-5">
+        <Pulse beats={3} animate className="h-9 w-full" />
+        <p className="text-sm text-muted">Checking doctors and free times… this can take a minute.</p>
+      </div>
     );
   }
 
   const { reply, proposal, steps } = turn.response;
   return (
-    <div className="max-w-xl space-y-3">
-      <div className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-        <p>{reply}</p>
-        {steps.length > 0 && (
-          <details className="mt-3 border-t border-slate-100 pt-2 text-xs text-slate-500">
-            <summary className="cursor-pointer">What the assistant did ({steps.length} steps)</summary>
-            <ol className="mt-2 list-decimal space-y-1 pl-5 font-mono">
-              {steps.map((step, index) => (
-                <li key={index}>{step}</li>
-              ))}
-            </ol>
-          </details>
-        )}
-      </div>
-      {proposal && <ProposalCard proposal={proposal} />}
+    <div className="flex flex-col gap-5 rounded-3xl border border-line bg-white px-6 py-5">
+      {steps.length > 0 && (
+        <div className="flex flex-col gap-2">
+          <Pulse beats={Math.min(steps.length, 6)} className="h-9 w-full" />
+          <ol className="grid gap-x-5 gap-y-3 sm:grid-cols-3">
+            {steps.map((step, index) => {
+              const { tool, args } = parseStep(step);
+              return (
+                <li key={index} className="flex min-w-0 flex-col gap-0.5">
+                  <span className="eyebrow text-deep">
+                    0{index + 1} {tool}
+                  </span>
+                  <span className="truncate font-mono text-xs text-muted" title={args}>
+                    {args}
+                  </span>
+                </li>
+              );
+            })}
+          </ol>
+        </div>
+      )}
+
+      <p className={`font-light leading-relaxed ${steps.length > 0 ? "border-t border-line-soft pt-4" : ""}`}>{reply}</p>
+
+      {proposal && (
+        <ProposalCard proposal={proposal} state={turn.proposalState ?? "open"} onChange={onProposalChange} />
+      )}
     </div>
   );
 }
 
 // The human-in-the-loop step: the agent prepared this, only the patient can book it
-function ProposalCard({ proposal }: { proposal: BookingProposal }) {
-  const [state, setState] = useState<"idle" | "booking" | "booked" | "dismissed">("idle");
+function ProposalCard({
+  proposal,
+  state,
+  onChange,
+}: {
+  proposal: BookingProposal;
+  state: ProposalState;
+  onChange: (state: ProposalState) => void;
+}) {
+  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function confirm() {
-    setState("booking");
+    setBusy(true);
     setError(null);
     try {
       // The same endpoint as any other booking: every backend check still applies
@@ -168,50 +242,69 @@ function ProposalCard({ proposal }: { proposal: BookingProposal }) {
           durationMinutes: proposal.durationMinutes,
         },
       });
-      setState("booked");
+      onChange("booked");
     } catch (e) {
       // e.g. 409 if someone else booked the slot in the meantime
       setError(errorMessage(e));
-      setState("idle");
+    } finally {
+      setBusy(false);
     }
   }
 
   if (state === "dismissed") {
-    return <p className="text-sm text-slate-500">Not booked.</p>;
+    return <p className="text-sm text-muted">Not booked.</p>;
   }
 
+  const booked = state === "booked";
+  const details = [
+    { label: "Doctor", value: proposal.doctorName },
+    { label: "Day", value: formatDay(hospitalDateOf(proposal.startsAt)) },
+    { label: "Time", value: `${formatTime(proposal.startsAt)} · ${proposal.durationMinutes} min` },
+  ];
+
   return (
-    <div className="rounded-lg border-2 border-teal-200 bg-teal-50 px-4 py-4">
-      <p className="text-xs font-medium uppercase tracking-wide text-teal-700">
-        {state === "booked" ? "Booked" : "Prepared, not booked yet"}
-      </p>
-      <p className="mt-1 text-lg font-medium">{proposal.doctorName}</p>
-      <p className="text-slate-700">
-        {formatDateTime(proposal.startsAt)} · {proposal.durationMinutes} minutes
-      </p>
+    <div className="flex flex-col gap-4 rounded-2xl border border-line bg-[#f2f9fc] p-5">
+      <div className="flex items-center justify-between gap-3">
+        <span className="font-semibold">Booking proposal</span>
+        <span
+          className={`font-mono text-[11px] uppercase tracking-[0.12em] ${booked ? "text-[#2f8a5e]" : "text-[#8a5a00]"}`}
+        >
+          {booked ? "Booked" : "Not booked yet"}
+        </span>
+      </div>
 
-      {error && <p className="mt-3 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+      <dl className="grid gap-4 sm:grid-cols-3">
+        {details.map((detail) => (
+          <div key={detail.label} className="flex flex-col gap-1">
+            <dt className="eyebrow">{detail.label}</dt>
+            <dd>{detail.value}</dd>
+          </div>
+        ))}
+      </dl>
 
-      {state === "booked" ? (
-        <p className="mt-3 text-sm text-teal-800">
+      {error && <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
+
+      {booked ? (
+        <p className="text-sm">
           Your appointment is booked.{" "}
-          <Link href="/patient" className="font-medium underline">
+          <Link href="/patient" className="font-medium text-deep hover:underline">
             See my appointments
           </Link>
         </p>
       ) : (
-        <div className="mt-4 flex gap-3">
+        <div className="flex flex-wrap gap-2.5">
           <button
             onClick={confirm}
-            disabled={state === "booking"}
-            className="rounded-md bg-teal-600 px-4 py-2 font-medium text-white hover:bg-teal-700 disabled:opacity-50"
+            disabled={busy}
+            className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-ocean px-6 font-medium text-white hover:bg-ink disabled:opacity-50"
           >
-            {state === "booking" ? "Booking…" : "Confirm"}
+            {busy ? "Booking…" : "Confirm booking"}
+            {!busy && <PulseArrow className="h-3 w-5" />}
           </button>
           <button
-            onClick={() => setState("dismissed")}
-            disabled={state === "booking"}
-            className="rounded-md border border-slate-300 bg-white px-4 py-2 text-slate-700 hover:bg-slate-50"
+            onClick={() => onChange("dismissed")}
+            disabled={busy}
+            className="min-h-12 rounded-full border border-line bg-white px-5 hover:border-tide"
           >
             Not now
           </button>

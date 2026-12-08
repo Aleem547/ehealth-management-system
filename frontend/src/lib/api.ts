@@ -58,8 +58,14 @@ export function saveSession(session: Session): void {
   sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
 }
 
+// Removes the login and everything else this app kept for the tab (e.g. chat history),
+// so the next person on this computer sees nothing of it
 export function clearSession(): void {
-  sessionStorage.removeItem(SESSION_KEY);
+  for (const key of Object.keys(sessionStorage)) {
+    if (key.startsWith("ehealth.")) {
+      sessionStorage.removeItem(key);
+    }
+  }
 }
 
 export function toSession(response: TokenResponse): Session {
