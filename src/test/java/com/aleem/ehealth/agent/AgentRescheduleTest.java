@@ -66,7 +66,7 @@ class AgentRescheduleTest extends IntegrationTestBase {
 
         // The doctor of the visit being moved is known without a search
         tools.findFreeSlots(doctorId, monday.toString(), null);
-        assertThat(tools.proposeBooking(doctorId, monday.toString(), "11:00")).contains("NOT booked");
+        assertThat(tools.proposeBooking(doctorId, monday.toString(), "11:00")).contains("NOT moved", "Confirm move");
         BookingProposal proposal = tools.proposal().orElseThrow();
         assertThat(proposal.replacesAppointmentId()).isEqualTo(visitId);
         assertThat(tools.reschedulingNote()).contains("Rescheduling", "doctor id " + doctorId);

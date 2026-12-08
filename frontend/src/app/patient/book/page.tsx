@@ -168,7 +168,8 @@ function BookingChat() {
           </li>
         ))}
       </ul>
-      <div ref={endRef} />
+      {/* The scroll margin keeps the newest message above the sticky input bar */}
+      <div ref={endRef} className="scroll-mb-28" />
 
       <form
         onSubmit={handleSubmit}

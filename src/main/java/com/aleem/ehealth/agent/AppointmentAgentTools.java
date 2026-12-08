@@ -251,6 +251,10 @@ public class AppointmentAgentTools {
             }
 
             proposal = buildProposal(doctorId, day, slot.get());
+            if (replacing != null) {
+                return "Prepared, NOT moved yet: %s on %s at %s, replacing the old visit. Ask the patient to press Confirm move."
+                        .formatted(proposal.doctorName(), day.format(DAY), start);
+            }
             return "Prepared, NOT booked yet: %s on %s at %s. Ask the patient to press Confirm."
                     .formatted(proposal.doctorName(), day.format(DAY), start);
         } catch (DateTimeParseException e) {
