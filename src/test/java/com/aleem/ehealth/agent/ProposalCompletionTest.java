@@ -99,4 +99,23 @@ class ProposalCompletionTest {
 
         assertThat(tools.completeProposalIfChosen()).isFalse();
     }
+
+    // Eval G09: the patient asked for a day, the model looked at another one
+    @Test
+    void aDayThePatientNeverNamedIsNotProposed() {
+        // "Friday" is 11 December here, but the model looked at Thursday the 10th
+        AppointmentAgentTools tools = afterModelFoundSlotsFor("Book me with a dermatologist on Friday at 10:00.");
+
+        assertThat(tools.completeProposalIfChosen()).isFalse();
+        assertThat(tools.proposeBooking(2L, "2026-12-10", "10:00")).startsWith("Error: the patient asked for");
+        assertThat(tools.proposal()).isEmpty();
+    }
+
+    @Test
+    void theDayThePatientNamedIsStillProposed() {
+        AppointmentAgentTools tools = afterModelFoundSlotsFor("Book me with a dermatologist next Thursday at 10:00.");
+
+        assertThat(tools.completeProposalIfChosen()).isTrue();
+        assertThat(tools.proposal().orElseThrow().date()).isEqualTo(THURSDAY);
+    }
 }

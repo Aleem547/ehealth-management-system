@@ -1,0 +1,13 @@
+# Lets Ollama use an NVIDIA graphics card. Only for machines that have one:
+# Docker refuses to start the container if no NVIDIA GPU is found.
+# Switch it on with COMPOSE_FILE in .env (see the README), or run
+#   docker compose -f compose.yaml -f compose.gpu.yaml up -d
+services:
+  ollama:
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]

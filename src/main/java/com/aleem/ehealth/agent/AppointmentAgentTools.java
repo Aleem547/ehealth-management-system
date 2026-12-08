@@ -82,6 +82,9 @@ public class AppointmentAgentTools {
     private BookingProposal proposal;
     // The visit being moved, when the chat came from a reminder's "Reschedule", or null
     private final Appointment replacing;
+    // The days the patient named ("next Sunday", "tomorrow"). When there are any,
+    // a proposal may only use one of them: the model must never swap Sunday for Saturday.
+    private final Set<LocalDate> askedDays;
 
     // What the last successful findFreeSlots call looked at (the whole day, unfiltered)
     private Long lastSlotsDoctorId;
@@ -122,6 +125,7 @@ public class AppointmentAgentTools {
         this.auditService = auditService;
         this.hours = hours;
         this.clock = clock;
+        this.askedDays = RelativeDates.datesIn(patientMessage, LocalDate.now(clock.withZone(hours.zone())));
     }
 
     @Tool(description = "Find doctors by name (e.g. Rao) or by specialization (e.g. Dermatology). "
@@ -236,6 +240,10 @@ public class AppointmentAgentTools {
         try {
             LocalDate day = LocalDate.parse(date.trim());
             LocalTime start = LocalTime.parse(time.trim());
+            if (!askedDays.isEmpty() && !askedDays.contains(day)) {
+                return "Error: the patient asked for %s, not %s. Don't propose another day: tell them what is free on the day they asked for, or that the clinic is closed then."
+                        .formatted(askedDays.stream().map(DAY::format).collect(joining(" or ")), day.format(DAY));
+            }
             List<FreeSlot> slots = availabilityService.freeSlots(doctorId, day);
 
             Optional<FreeSlot> slot = slots.stream()
@@ -270,6 +278,10 @@ public class AppointmentAgentTools {
     // the patient still has to press Confirm.
     boolean completeProposalIfChosen() {
         if (proposal != null || lastSlotsDay == null) {
+            return false;
+        }
+        // The model looked at a day the patient never named: don't turn that into a proposal
+        if (!askedDays.isEmpty() && !askedDays.contains(lastSlotsDay)) {
             return false;
         }
         Set<LocalTime> chosen = timesIn(patientMessage);
