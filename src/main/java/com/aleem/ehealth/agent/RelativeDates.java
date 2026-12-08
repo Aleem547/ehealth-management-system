@@ -1,7 +1,9 @@
 package com.aleem.ehealth.agent;
 
 import java.time.DayOfWeek;
+import java.time.DateTimeException;
 import java.time.LocalDate;
+import java.time.Month;
 import java.time.format.DateTimeFormatter;
 import java.time.temporal.TemporalAdjusters;
 import java.util.LinkedHashMap;
@@ -30,6 +32,13 @@ final class RelativeDates {
                     // not followed by a month: "Monday, December 7"
                     + "(?!,?\\s+(?:" + MONTHS + ")\\b)",
             Pattern.CASE_INSENSITIVE);
+    // Exact dates: "13 December", "13th of December", "December 13", "2026-12-13"
+    private static final Pattern DAY_MONTH = Pattern.compile(
+            "\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+(?:of\\s+)?(" + MONTHS + ")\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern MONTH_DAY = Pattern.compile(
+            "\\b(" + MONTHS + ")\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b", Pattern.CASE_INSENSITIVE);
+    private static final Pattern ISO_DATE = Pattern.compile("\\b(\\d{4})-(\\d{2})-(\\d{2})\\b");
+
     private static final Pattern TODAY = Pattern.compile("\\btoday\\b", Pattern.CASE_INSENSITIVE);
     private static final DateTimeFormatter DAY =
             DateTimeFormatter.ofPattern("EEEE yyyy-MM-dd", Locale.ENGLISH);
@@ -44,9 +53,39 @@ final class RelativeDates {
                 .toList();
     }
 
-    // Just the dates: the only days a proposal may use, when the patient named any
+    // Every day the patient named, in words or as an exact date.
+    // When there are any, a proposal may only use one of them.
     static Set<LocalDate> datesIn(String message, LocalDate today) {
-        return new LinkedHashSet<>(found(message, today).values());
+        Set<LocalDate> dates = new LinkedHashSet<>(found(message, today).values());
+
+        Matcher dayMonth = DAY_MONTH.matcher(message);
+        while (dayMonth.find()) {
+            exactDate(Integer.parseInt(dayMonth.group(1)), dayMonth.group(2), today).ifPresent(dates::add);
+        }
+        Matcher monthDay = MONTH_DAY.matcher(message);
+        while (monthDay.find()) {
+            exactDate(Integer.parseInt(monthDay.group(2)), monthDay.group(1), today).ifPresent(dates::add);
+        }
+        Matcher iso = ISO_DATE.matcher(message);
+        while (iso.find()) {
+            try {
+                dates.add(LocalDate.parse(iso.group()));
+            } catch (DateTimeException ignored) {
+                // "2026-13-45" is not a date: nothing to add
+            }
+        }
+        return dates;
+    }
+
+    // "13 December" means the next 13 December from today: this year, or next year if it has passed
+    private static java.util.Optional<LocalDate> exactDate(int day, String monthName, LocalDate today) {
+        try {
+            Month month = Month.valueOf(monthName.toUpperCase(Locale.ROOT));
+            LocalDate date = LocalDate.of(today.getYear(), month, day);
+            return java.util.Optional.of(date.isBefore(today) ? date.plusYears(1) : date);
+        } catch (DateTimeException e) {
+            return java.util.Optional.empty();
+        }
     }
 
     private static Map<String, LocalDate> found(String message, LocalDate today) {

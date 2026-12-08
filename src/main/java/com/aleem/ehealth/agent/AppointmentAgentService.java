@@ -68,6 +68,14 @@ public class AppointmentAgentService {
             - Always end with a reply to the patient, in at most 4 short sentences, speaking to them as "you".
             """;
 
+    private static final String NUDGE =
+            "\n\n(Do the tool calls you need now, then answer. Don't say what you are going to do.)";
+
+    // "Let me search…", "I'll check…", "I need to find…": a plan instead of an answer
+    private static final java.util.regex.Pattern ANNOUNCEMENT = java.util.regex.Pattern.compile(
+            "\\b(let me|let's|i'll|i will|i need to|i'm going to|i am going to)\\b.*\\b(search|check|find|look|see)\\b",
+            java.util.regex.Pattern.CASE_INSENSITIVE | java.util.regex.Pattern.DOTALL);
+
     private final ChatClient chatClient;
     private final ClinicHours hours;
     private final Clock clock;
@@ -87,10 +95,12 @@ public class AppointmentAgentService {
         String userText = withHistory(history) + withDateNotes(message, today) + tools.reschedulingNote();
 
         String reply = ask(userText, today, tools);
-        // Local models sometimes end their turn with no text at all: give it one more try
-        if (reply.isBlank()) {
-            log.warn("Agent returned an empty reply, trying once more");
-            reply = ask(userText, today, tools);
+        // Local models sometimes end their turn without doing anything: no text at all,
+        // or only a promise like "Let me search for the doctor". One retry, with a nudge,
+        // because asking again with the same text often gives the same non-answer.
+        if (tools.steps().isEmpty() && (reply.isBlank() || onlyAnnouncesWork(reply))) {
+            log.warn("Agent answered without using its tools, trying once more");
+            reply = ask(userText + NUDGE, today, tools);
         }
 
         // If the model stopped one step short of proposing the time the patient chose
@@ -112,6 +122,10 @@ public class AppointmentAgentService {
                 .call()
                 .content();
         return reply == null ? "" : reply.strip();
+    }
+
+    static boolean onlyAnnouncesWork(String reply) {
+        return ANNOUNCEMENT.matcher(reply).find();
     }
 
     // The last few turns, as plain text before the new message. Plain text keeps it simple,

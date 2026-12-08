@@ -107,6 +107,17 @@ class AgentRescheduleTest extends IntegrationTestBase {
         assertThat(AppointmentAgentService.withHistory(List.of())).isEmpty();
     }
 
+    @Test
+    void aPromiseInsteadOfAnAnswerIsRecognised() {
+        // Eval G04: the model announced its next step instead of taking it
+        assertThat(AppointmentAgentService.onlyAnnouncesWork(
+                "Let's find Dr. Mehta first. I'll search for the doctor and then check if 11:30 is available.")).isTrue();
+        assertThat(AppointmentAgentService.onlyAnnouncesWork("I need to find Dr. Mehta first.")).isTrue();
+        // A real answer is left alone
+        assertThat(AppointmentAgentService.onlyAnnouncesWork(
+                "Dr. Rao is free on Monday at 09:00, 10:00 and 14:00. Which time suits you?")).isFalse();
+    }
+
     private CurrentUser patient() {
         return new CurrentUser(0L, Role.PATIENT, null, patientId);
     }

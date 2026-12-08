@@ -277,8 +277,25 @@ public class AppointmentAgentTools {
     // instead of proposing, Java finishes that step. Nothing is booked:
     // the patient still has to press Confirm.
     boolean completeProposalIfChosen() {
-        if (proposal != null || lastSlotsDay == null) {
+        if (proposal != null) {
             return false;
+        }
+        // The model found the doctor but stopped before looking at free times. If the patient
+        // named exactly one day and the search found exactly one doctor, Java looks itself.
+        if (lastSlotsDay == null) {
+            if (seenDoctorIds.size() != 1 || askedDays.size() != 1 || timesIn(patientMessage).size() != 1) {
+                return false;
+            }
+            Long doctorId = seenDoctorIds.iterator().next();
+            LocalDate day = askedDays.iterator().next();
+            try {
+                lastSlots = availabilityService.freeSlots(doctorId, day);
+            } catch (IllegalArgumentException | NotFoundException e) {
+                return false; // a past date, too far ahead, or an unknown doctor
+            }
+            lastSlotsDoctorId = doctorId;
+            lastSlotsDay = day;
+            steps.add("findFreeSlots(%d, %s) [by the system]".formatted(doctorId, day));
         }
         // The model looked at a day the patient never named: don't turn that into a proposal
         if (!askedDays.isEmpty() && !askedDays.contains(lastSlotsDay)) {

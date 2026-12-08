@@ -118,4 +118,26 @@ class ProposalCompletionTest {
         assertThat(tools.completeProposalIfChosen()).isTrue();
         assertThat(tools.proposal().orElseThrow().date()).isEqualTo(THURSDAY);
     }
+
+    // Eval G09: the eval writes the day as an exact date
+    @Test
+    void anExactDateIsRespectedToo() {
+        AppointmentAgentTools tools = afterModelFoundSlotsFor("Book me with a dermatologist on Sunday 13 December at 10:00.");
+
+        assertThat(tools.completeProposalIfChosen()).isFalse();
+        assertThat(tools.proposeBooking(2L, "2026-12-10", "10:00")).startsWith("Error: the patient asked for");
+    }
+
+    // Eval G04: the model found the one doctor, then stopped without looking at free times
+    @Test
+    void javaChecksTheSlotWhenTheModelStopsAfterTheSearch() {
+        AppointmentAgentTools tools = new AppointmentAgentTools(PRIYA, "Dermatologist on 10 December at 10:00 please",
+                doctorService, availabilityService, mock(AppointmentRepository.class), mock(AuditService.class),
+                HOURS, SUNDAY_EVENING);
+        tools.searchDoctors("Dermatology");
+
+        assertThat(tools.completeProposalIfChosen()).isTrue();
+        assertThat(tools.proposal().orElseThrow().date()).isEqualTo(THURSDAY);
+        assertThat(tools.steps()).anyMatch(step -> step.contains("[by the system]"));
+    }
 }
