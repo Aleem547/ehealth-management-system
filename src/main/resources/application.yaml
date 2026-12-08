@@ -57,6 +57,11 @@ app:
     # Chunks less similar than this are ignored. Measured: off-topic questions scored
     # at most 0.626, the weakest real answer 0.723 (Phase 6 eval, 33 cases).
     min-similarity: 0.65
+  reminders:
+    # Look for visits in the next 24 hours and remind their patients once
+    enabled: true
+    check-every: PT5M
+    ahead: PT24H
   demo:
     # Add one fictional doctor to each department that has none (see DemoDoctorsInitializer)
     seed-doctors: true

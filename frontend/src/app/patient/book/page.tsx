@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Suspense, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Pulse, PulseArrow } from "@/components/Pulse";
 import { RequireRole } from "@/components/RequireRole";
 import { api } from "@/lib/api";
@@ -36,7 +37,9 @@ function revive(turns: Turn[]): Turn[] {
 export default function BookPage() {
   return (
     <RequireRole role="PATIENT">
-      <BookingChat />
+      <Suspense fallback={<p className="text-muted">Loading…</p>}>
+        <BookingChat />
+      </Suspense>
     </RequireRole>
   );
 }
@@ -44,7 +47,9 @@ export default function BookPage() {
 function BookingChat() {
   const { session } = useAuth();
   const [turns, setTurns] = useStoredState<Turn[]>(`ehealth.chat.agent.${session?.patientId}`, [], revive);
-  const [message, setMessage] = useState("");
+  // A reminder's "Reschedule with AI" arrives as ?message=...: ready to send, not sent yet
+  const searchParams = useSearchParams();
+  const [message, setMessage] = useState(() => searchParams.get("message")?.slice(0, 500) ?? "");
   const endRef = useRef<HTMLDivElement>(null);
   // Waiting for an answer = the last turn has neither a response nor an error yet
   const busy = turns.some((turn) => !turn.response && !turn.error);

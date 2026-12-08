@@ -18,7 +18,9 @@ import org.springframework.context.annotation.Import;
                 // Tests have no Ollama, so don't embed documents on startup
                 "app.knowledge.ingest-on-startup=false",
                 // Tests create exactly the doctors they need
-                "app.demo.seed-doctors=false"
+                "app.demo.seed-doctors=false",
+                // Tests run the reminder check themselves, at the moment they choose
+                "app.reminders.enabled=false"
         })
 @Import(TestcontainersConfig.class)
 public abstract class IntegrationTestBase {

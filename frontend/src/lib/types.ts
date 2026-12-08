@@ -124,3 +124,16 @@ export interface MedicalRecord {
     labResults: LabLine[];
   } | null;
 }
+
+
+// GET /api/reminders (ReminderResponse.java)
+export interface Reminder {
+  id: number;
+  appointmentId: number;
+  doctorName: string;
+  startsAt: string;
+  kind: "AUTO" | "MANUAL";
+  message: string;
+  createdAt: string;
+  read: boolean;
+}

@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { homeFor, type Role } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { PulseIcon } from "./Pulse";
+import { ReminderBell } from "./ReminderBell";
 
 // Each role sees only its own pages
 const LINKS: Record<Role, { href: string; label: string }[]> = {
@@ -64,6 +65,7 @@ export function Header() {
 
         {session && (
           <div className="flex items-center gap-3">
+            {session.role === "PATIENT" && <ReminderBell />}
             <span className="eyebrow">{session.role}</span>
             <button
               onClick={handleLogout}

@@ -92,6 +92,14 @@ public class AccessGuard {
         }
     }
 
+    // A reminder can come from the visit's own doctor, or from an admin
+    public void requireCanRemind(Appointment appointment) {
+        CurrentUser user = currentUser();
+        if (!user.isAdmin() && !user.isDoctor(appointment.getDoctor().getId())) {
+            throw new AccessDeniedException("Only the appointment's doctor or an admin can send a reminder");
+        }
+    }
+
     public void requireCanViewSchedule(Long doctorId) {
         CurrentUser user = currentUser();
         if (!user.isAdmin() && !user.isDoctor(doctorId)) {

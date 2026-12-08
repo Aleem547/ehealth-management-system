@@ -298,13 +298,17 @@ function PatientPanel({
               {tiles.map((tile) => (
                 <div
                   key={tile.label}
-                  className={`min-w-0 rounded-2xl bg-white/10 px-3.5 py-3 ${tile.label === "Phone" ? "col-span-2" : ""}`}
+                  className={`min-w-0 rounded-2xl bg-white/10 px-3.5 py-3 ${tile.label === "Phone" || tile.label === "Blood group" ? "col-span-2" : ""}`}
                 >
                   <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-sky-200">{tile.label}</dt>
                   <dd className="mt-0.5 text-lg font-light [overflow-wrap:anywhere]">{tile.value}</dd>
                 </div>
               ))}
             </dl>
+          )}
+
+          {appointment.status === "SCHEDULED" && Date.parse(appointment.startsAt) > Date.now() && (
+            <SendReminder key={appointment.id} appointmentId={appointment.id} />
           )}
 
           <PatientHistory
@@ -390,6 +394,38 @@ function PatientHistory({ patientId, version }: { patientId: number; version: nu
           )}
         </div>
       ))}
+    </div>
+  );
+}
+
+
+// A reminder sent by hand, for a visit that hasn't happened yet
+function SendReminder({ appointmentId }: { appointmentId: number }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState<string | null>(null);
+
+  async function send() {
+    setState("sending");
+    setError(null);
+    try {
+      await api(`/appointments/${appointmentId}/reminders`, { method: "POST" });
+      setState("sent");
+    } catch (e) {
+      setError(errorMessage(e));
+      setState("idle");
+    }
+  }
+
+  return (
+    <div className="flex flex-col gap-2">
+      <button
+        onClick={send}
+        disabled={state !== "idle"}
+        className="min-h-11 rounded-full border border-white/30 text-sm hover:bg-white/10 disabled:opacity-60"
+      >
+        {state === "sent" ? "Reminder sent ✓" : state === "sending" ? "Sending…" : "Send reminder"}
+      </button>
+      {error && <p className="rounded-xl bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
     </div>
   );
 }

@@ -28,6 +28,10 @@ public interface AppointmentRepository extends JpaRepository<Appointment, Long> 
     @EntityGraph(attributePaths = {"doctor"})
     List<Appointment> findByPatientIdAndStatusOrderByStartsAtDesc(Long patientId, AppointmentStatus status);
 
+    // Visits that start soon, for the reminder check
+    @EntityGraph(attributePaths = {"patient", "doctor"})
+    List<Appointment> findByStatusAndStartsAtBetween(AppointmentStatus status, Instant from, Instant to);
+
     // Spring turns "exists" into a query that stops at the first match.
     boolean existsByDoctorIdAndPatientId(Long doctorId, Long patientId);
 }
