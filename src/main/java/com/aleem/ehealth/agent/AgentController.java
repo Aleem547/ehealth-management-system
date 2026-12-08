@@ -29,6 +29,8 @@ public class AgentController {
     @PostMapping("/appointments")
     public AgentResponse chat(@Valid @RequestBody AgentRequest request) {
         CurrentUser user = accessGuard.currentUser();
-        return agentService.handle(request.message(), toolsFactory.forPatient(user, request.message()));
+        AppointmentAgentTools tools =
+                toolsFactory.forPatient(user, request.message(), request.rescheduleAppointmentId());
+        return agentService.handle(request.message(), request.historyOrEmpty(), tools);
     }
 }

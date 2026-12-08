@@ -50,6 +50,20 @@ function BookingChat() {
   // A reminder's "Reschedule with AI" arrives as ?message=...: ready to send, not sent yet
   const searchParams = useSearchParams();
   const [message, setMessage] = useState(() => searchParams.get("message")?.slice(0, 500) ?? "");
+  // The visit being moved (from a reminder's "Reschedule with AI"), kept while the patient chats
+  const [reschedule, setReschedule] = useStoredState<number | null>(
+    `ehealth.chat.agent.reschedule.${session?.patientId}`,
+    null,
+  );
+
+  useEffect(() => {
+    const fromLink = Number(searchParams.get("reschedule"));
+    if (Number.isInteger(fromLink) && fromLink > 0) {
+      setReschedule(fromLink);
+    }
+    // Only when the page opens from a link
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   const endRef = useRef<HTMLDivElement>(null);
   // Waiting for an answer = the last turn has neither a response nor an error yet
   const busy = turns.some((turn) => !turn.response && !turn.error);
@@ -65,13 +79,21 @@ function BookingChat() {
       return;
     }
     setMessage("");
+    // The last 3 finished exchanges, so a short answer like "Thursday at 10" is understood
+    const history = turns
+      .filter((turn) => turn.response)
+      .slice(-3)
+      .flatMap((turn) => [
+        { speaker: "PATIENT", text: turn.message },
+        { speaker: "ASSISTANT", text: turn.response!.reply.slice(0, 1000) },
+      ]);
     setTurns((previous) => [...previous, { message: trimmed }]);
 
     let result: Partial<Turn>;
     try {
       const response = await api<AgentResponse>("/agent/appointments", {
         method: "POST",
-        body: { message: trimmed },
+        body: { message: trimmed, history, rescheduleAppointmentId: reschedule },
       });
       result = { response, proposalState: response.proposal ? "open" : undefined };
     } catch (e) {
@@ -81,6 +103,10 @@ function BookingChat() {
   }
 
   function setProposalState(index: number, state: ProposalState) {
+    // Once the move is confirmed, the chat is no longer about moving that visit
+    if (state === "booked" && turns[index]?.response?.proposal?.replacesAppointmentId) {
+      setReschedule(null);
+    }
     setTurns((previous) => previous.map((turn, i) => (i === index ? { ...turn, proposalState: state } : turn)));
   }
 
@@ -105,6 +131,18 @@ function BookingChat() {
           .
         </p>
       </section>
+
+      {reschedule && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#f3d9a6] bg-[#fff8eb] px-5 py-3 text-sm">
+          <span>
+            <span className="font-medium">Moving a visit.</span> Your current time stays booked until you confirm a new
+            one.
+          </span>
+          <button onClick={() => setReschedule(null)} className="min-h-11 text-muted hover:text-ink">
+            Stop moving
+          </button>
+        </div>
+      )}
 
       {turns.length === 0 && (
         <div className="flex flex-wrap justify-center gap-2">
@@ -243,16 +281,28 @@ function ProposalCard({
     setBusy(true);
     setError(null);
     try {
-      // The same endpoint as any other booking: every backend check still applies
-      await api<Appointment>("/appointments", {
-        method: "POST",
-        body: {
-          patientId: proposal.patientId,
-          doctorId: proposal.doctorId,
-          startsAt: proposal.startsAt,
-          durationMinutes: proposal.durationMinutes,
-        },
-      });
+      // The same endpoints as any other booking or move: every backend check still applies
+      if (proposal.replacesAppointmentId) {
+        // Cancels the old visit and books this one together, or does neither
+        await api<Appointment>(`/appointments/${proposal.replacesAppointmentId}/reschedule`, {
+          method: "POST",
+          body: {
+            doctorId: proposal.doctorId,
+            startsAt: proposal.startsAt,
+            durationMinutes: proposal.durationMinutes,
+          },
+        });
+      } else {
+        await api<Appointment>("/appointments", {
+          method: "POST",
+          body: {
+            patientId: proposal.patientId,
+            doctorId: proposal.doctorId,
+            startsAt: proposal.startsAt,
+            durationMinutes: proposal.durationMinutes,
+          },
+        });
+      }
       onChange("booked");
     } catch (e) {
       // e.g. 409 if someone else booked the slot in the meantime
@@ -272,11 +322,12 @@ function ProposalCard({
     { label: "Day", value: formatDay(hospitalDateOf(proposal.startsAt)) },
     { label: "Time", value: `${formatTime(proposal.startsAt)} · ${proposal.durationMinutes} min` },
   ];
+  const moving = proposal.replacesStartsAt !== null && proposal.replacesStartsAt !== undefined;
 
   return (
     <div className="flex flex-col gap-4 rounded-2xl border border-line bg-[#f2f9fc] p-5">
       <div className="flex items-center justify-between gap-3">
-        <span className="font-semibold">Booking proposal</span>
+        <span className="font-semibold">{moving ? "Move proposal" : "Booking proposal"}</span>
         <span
           className={`font-mono text-[11px] uppercase tracking-[0.12em] ${booked ? "text-[#2f8a5e]" : "text-[#8a5a00]"}`}
         >
@@ -293,11 +344,18 @@ function ProposalCard({
         ))}
       </dl>
 
+      {moving && (
+        <p className="text-sm text-muted">
+          Replaces your visit on {formatDay(hospitalDateOf(proposal.replacesStartsAt!))} at{" "}
+          {formatTime(proposal.replacesStartsAt!)}. {booked ? "That time is now cancelled." : "It stays booked until you confirm."}
+        </p>
+      )}
+
       {error && <p className="rounded-xl bg-red-50 px-4 py-2 text-sm text-red-700">{error}</p>}
 
       {booked ? (
         <p className="text-sm">
-          Your appointment is booked.{" "}
+          {moving ? "Your visit is moved." : "Your appointment is booked."}{" "}
           <Link href="/patient" className="font-medium text-deep hover:underline">
             See my appointments
           </Link>
@@ -309,7 +367,7 @@ function ProposalCard({
             disabled={busy}
             className="inline-flex min-h-12 items-center gap-2.5 rounded-full bg-ocean px-6 font-medium text-white hover:bg-ink disabled:opacity-50"
           >
-            {busy ? "Booking…" : "Confirm booking"}
+            {busy ? (moving ? "Moving…" : "Booking…") : moving ? "Confirm move" : "Confirm booking"}
             {!busy && <PulseArrow className="h-3 w-5" />}
           </button>
           <button

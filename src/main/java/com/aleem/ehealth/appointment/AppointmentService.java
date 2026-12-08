@@ -59,6 +59,34 @@ public class AppointmentService {
         }
     }
 
+    // Moves a visit: the old one is cancelled and the new one booked in the same transaction,
+    // so either both happen or neither does. If the new time is taken, the old visit stays.
+    @Transactional
+    public Appointment reschedule(Long id, RescheduleRequest request) {
+        Appointment old = find(id);
+        // Moving is booking for this patient: the same rule (the patient themselves, or an admin)
+        accessGuard.requireCanBookFor(old.getPatient().getId());
+        if (!old.getStartsAt().isAfter(Instant.now())) {
+            throw new ConflictException("This visit has already started, so it can't be moved");
+        }
+        old.cancel(); // throws (409) if the visit isn't scheduled any more
+
+        Doctor doctor = doctorService.get(request.doctorId());
+        Instant startsAt = request.startsAt();
+        Instant endsAt = startsAt.plus(Duration.ofMinutes(request.durationMinutes()));
+        try {
+            // Send the cancellation first: the double-booking rule only counts scheduled visits,
+            // so a move to an overlapping time with the same doctor (10:00 -> 10:15) is allowed
+            appointments.flush();
+            return appointments.saveAndFlush(
+                    new Appointment(old.getPatient(), doctor, startsAt, endsAt, old.getReason()));
+        } catch (DataIntegrityViolationException clash) {
+            // The exception rolls back the whole transaction, cancellation included
+            throw new ConflictException(
+                    "Dr. " + doctor.getLastName() + " already has an appointment at that time");
+        }
+    }
+
     @Transactional
     public Appointment cancel(Long id) {
         Appointment appointment = find(id);

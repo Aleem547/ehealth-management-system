@@ -53,6 +53,9 @@ export interface BookingProposal {
   durationMinutes: number;
   date: string;
   time: string;
+  // Set when this proposal moves an existing visit
+  replacesAppointmentId: number | null;
+  replacesStartsAt: string | null;
 }
 
 export interface AgentResponse {

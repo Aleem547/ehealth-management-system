@@ -46,6 +46,11 @@ public class AppointmentController {
         return AppointmentResponse.from(appointmentService.cancel(id));
     }
 
+    @PostMapping("/appointments/{id}/reschedule")
+    public AppointmentResponse reschedule(@PathVariable Long id, @Valid @RequestBody RescheduleRequest request) {
+        return AppointmentResponse.from(appointmentService.reschedule(id, request));
+    }
+
     @PostMapping("/appointments/{id}/complete")
     public AppointmentResponse complete(@PathVariable Long id) {
         return AppointmentResponse.from(appointmentService.complete(id));

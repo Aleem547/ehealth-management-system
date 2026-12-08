@@ -55,7 +55,7 @@ export function ReminderBell() {
     const message =
       `Move my appointment with ${reminder.doctorName} on ` +
       `${formatDay(hospitalDateOf(reminder.startsAt))} at ${formatTime(reminder.startsAt)} to another time`;
-    router.push(`/patient/book?message=${encodeURIComponent(message)}`);
+    router.push(`/patient/book?reschedule=${reminder.appointmentId}&message=${encodeURIComponent(message)}`);
   }
 
   const unread = reminders.filter((r) => !r.read).length;

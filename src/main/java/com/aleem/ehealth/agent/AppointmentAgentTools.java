@@ -80,6 +80,8 @@ public class AppointmentAgentTools {
     private final List<String> steps = new ArrayList<>();
     private final Set<Long> seenDoctorIds = new HashSet<>();
     private BookingProposal proposal;
+    // The visit being moved, when the chat came from a reminder's "Reschedule", or null
+    private final Appointment replacing;
 
     // What the last successful findFreeSlots call looked at (the whole day, unfiltered)
     private Long lastSlotsDoctorId;
@@ -94,6 +96,24 @@ public class AppointmentAgentTools {
                           AuditService auditService,
                           ClinicHours hours,
                           Clock clock) {
+        this(patient, patientMessage, doctorService, availabilityService, appointments, auditService,
+                hours, clock, null);
+    }
+
+    AppointmentAgentTools(CurrentUser patient,
+                          String patientMessage,
+                          DoctorService doctorService,
+                          AvailabilityService availabilityService,
+                          AppointmentRepository appointments,
+                          AuditService auditService,
+                          ClinicHours hours,
+                          Clock clock,
+                          Appointment replacing) {
+        this.replacing = replacing;
+        if (replacing != null) {
+            // The doctor of the visit being moved is already known: no search needed for them
+            seenDoctorIds.add(replacing.getDoctor().getId());
+        }
         this.patient = patient;
         this.patientMessage = patientMessage;
         this.doctorService = doctorService;
@@ -267,6 +287,19 @@ public class AppointmentAgentTools {
         return true;
     }
 
+    // Added to the patient's message when a visit is being moved, or empty
+    String reschedulingNote() {
+        if (replacing == null) {
+            return "";
+        }
+        var doctor = replacing.getDoctor();
+        return "\n\n(Rescheduling: the patient is moving their visit with Dr. %s %s (doctor id %d) on %s. "
+                .formatted(doctor.getFirstName(), doctor.getLastName(), doctor.getId(),
+                        replacing.getStartsAt().atZone(hours.zone()).format(DAY_AND_TIME))
+                + "Find a new time, with the same doctor unless the patient asks for another, and propose it "
+                + "with proposeBooking. The old visit is replaced only when the patient confirms.)";
+    }
+
     // What the agent prepared during this request, if anything
     public Optional<BookingProposal> proposal() {
         return Optional.ofNullable(proposal);
@@ -306,7 +339,9 @@ public class AppointmentAgentTools {
         Doctor doctor = doctorService.get(doctorId);
         String doctorName = "Dr. " + doctor.getFirstName() + " " + doctor.getLastName();
         return new BookingProposal(patient.patientId(), doctorId, doctorName,
-                slot.startsAt(), hours.slotMinutes(), day, slot.localTime());
+                slot.startsAt(), hours.slotMinutes(), day, slot.localTime(),
+                replacing == null ? null : replacing.getId(),
+                replacing == null ? null : replacing.getStartsAt());
     }
 
     // Models sometimes copy the wrong id from an earlier result.
