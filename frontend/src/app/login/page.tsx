@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PulseArrow } from "@/components/Pulse";
+import { WelcomeShell, inputClass, submitClass } from "@/components/WelcomeShell";
 import { ApiError, homeFor } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
@@ -30,41 +32,45 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="mx-auto max-w-sm rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-      <h1 className="mb-6 text-xl font-semibold">Log in</h1>
-      <form onSubmit={handleSubmit} className="space-y-4">
+    <WelcomeShell step="Sign in" title="Welcome back" corner={{ href: "/register", label: "Create an account" }}>
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
         <label className="block">
-          <span className="text-sm text-slate-600">Email</span>
+          <span className="eyebrow">Email</span>
           <input
             type="email"
             required
+            autoComplete="email"
+            placeholder="you@example.com"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+            className={inputClass}
           />
         </label>
         <label className="block">
-          <span className="text-sm text-slate-600">Password</span>
+          <span className="eyebrow">Password</span>
           <input
             type="password"
             required
+            autoComplete="current-password"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            className="mt-1 w-full rounded-md border border-slate-300 px-3 py-2"
+            className={inputClass}
           />
         </label>
-        {error && <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-        <button
-          type="submit"
-          disabled={busy}
-          className="w-full rounded-md bg-teal-600 py-2 font-medium text-white hover:bg-teal-700 disabled:opacity-50"
-        >
+
+        {error && <p className="rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
+
+        <button type="submit" disabled={busy} className={`mt-1 ${submitClass}`}>
           {busy ? "Logging in…" : "Log in"}
+          {!busy && <PulseArrow className="h-3 w-5" />}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-600">
-        New patient? <Link href="/register" className="text-teal-700 hover:underline">Create an account</Link>
+      <p className="mt-6 text-center text-sm text-muted">
+        New patient?{" "}
+        <Link href="/register" className="font-medium text-deep hover:underline">
+          Create an account
+        </Link>
       </p>
-    </div>
+    </WelcomeShell>
   );
 }

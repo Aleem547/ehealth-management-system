@@ -3,6 +3,8 @@
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { PulseArrow } from "@/components/Pulse";
+import { WelcomeShell, inputClass, submitClass } from "@/components/WelcomeShell";
 import { ApiError } from "@/lib/api";
 import { useAuth, type RegisterForm } from "@/lib/auth";
 
@@ -56,76 +58,75 @@ export default function RegisterPage() {
   // The backend names fields like "patient.email" or "password"
   function fieldError(field: string) {
     const message = fieldErrors[`patient.${field}`] ?? fieldErrors[field];
-    return message && <span className="mt-1 block text-xs text-red-600">{message}</span>;
+    return message && <span className="mt-1 block text-xs text-red-700">{message}</span>;
   }
 
-  const input = "mt-1 w-full rounded-md border border-slate-300 px-3 py-2";
-
   return (
-    <div className="mx-auto max-w-lg rounded-xl border border-slate-200 bg-white p-8 shadow-sm">
-      <h1 className="mb-6 text-xl font-semibold">Create a patient account</h1>
+    <WelcomeShell step="New patient" title="Create your account" corner={{ href: "/login", label: "Log in" }}>
       <form onSubmit={handleSubmit} className="grid grid-cols-2 gap-4">
         <label className="block">
-          <span className="text-sm text-slate-600">First name</span>
-          <input required value={form.firstName} onChange={(e) => update("firstName", e.target.value)} className={input} />
+          <span className="eyebrow">First name</span>
+          <input required autoComplete="given-name" value={form.firstName} onChange={(e) => update("firstName", e.target.value)} className={inputClass} />
           {fieldError("firstName")}
         </label>
         <label className="block">
-          <span className="text-sm text-slate-600">Last name</span>
-          <input required value={form.lastName} onChange={(e) => update("lastName", e.target.value)} className={input} />
+          <span className="eyebrow">Last name</span>
+          <input required autoComplete="family-name" value={form.lastName} onChange={(e) => update("lastName", e.target.value)} className={inputClass} />
           {fieldError("lastName")}
         </label>
         <label className="block">
-          <span className="text-sm text-slate-600">Date of birth</span>
-          <input type="date" required value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)} className={input} />
+          <span className="eyebrow">Date of birth</span>
+          <input type="date" required autoComplete="bday" value={form.dateOfBirth} onChange={(e) => update("dateOfBirth", e.target.value)} className={inputClass} />
           {fieldError("dateOfBirth")}
         </label>
         <label className="block">
-          <span className="text-sm text-slate-600">Gender</span>
-          <select value={form.gender} onChange={(e) => update("gender", e.target.value)} className={input}>
+          <span className="eyebrow">Gender</span>
+          <select value={form.gender} onChange={(e) => update("gender", e.target.value)} className={inputClass}>
             <option value="FEMALE">Female</option>
             <option value="MALE">Male</option>
             <option value="OTHER">Other</option>
           </select>
         </label>
         <label className="block">
-          <span className="text-sm text-slate-600">Blood group (optional)</span>
-          <select value={form.bloodGroup} onChange={(e) => update("bloodGroup", e.target.value)} className={input}>
+          <span className="eyebrow">Blood group</span>
+          <select value={form.bloodGroup} onChange={(e) => update("bloodGroup", e.target.value)} className={inputClass}>
             <option value="">Not known</option>
             {BLOOD_GROUPS.map((group) => (
-              <option key={group} value={group}>{group}</option>
+              <option key={group} value={group}>
+                {group}
+              </option>
             ))}
           </select>
         </label>
         <label className="block">
-          <span className="text-sm text-slate-600">Phone</span>
-          <input required value={form.phone} onChange={(e) => update("phone", e.target.value)} className={input} />
+          <span className="eyebrow">Phone</span>
+          <input required autoComplete="tel" value={form.phone} onChange={(e) => update("phone", e.target.value)} className={inputClass} />
           {fieldError("phone")}
         </label>
         <label className="col-span-2 block">
-          <span className="text-sm text-slate-600">Email</span>
-          <input type="email" required value={form.email} onChange={(e) => update("email", e.target.value)} className={input} />
+          <span className="eyebrow">Email</span>
+          <input type="email" required autoComplete="email" value={form.email} onChange={(e) => update("email", e.target.value)} className={inputClass} />
           {fieldError("email")}
         </label>
         <label className="col-span-2 block">
-          <span className="text-sm text-slate-600">Password (at least 8 characters)</span>
-          <input type="password" required minLength={8} maxLength={72} value={form.password} onChange={(e) => update("password", e.target.value)} className={input} />
+          <span className="eyebrow">Password · at least 8 characters</span>
+          <input type="password" required minLength={8} maxLength={72} autoComplete="new-password" value={form.password} onChange={(e) => update("password", e.target.value)} className={inputClass} />
           {fieldError("password")}
         </label>
 
-        {error && <p className="col-span-2 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
+        {error && <p className="col-span-2 rounded-2xl bg-red-50 px-4 py-3 text-sm text-red-700">{error}</p>}
 
-        <button
-          type="submit"
-          disabled={busy}
-          className="col-span-2 rounded-md bg-teal-600 py-2 font-medium text-white hover:bg-teal-700 disabled:opacity-50"
-        >
+        <button type="submit" disabled={busy} className={`col-span-2 mt-1 ${submitClass}`}>
           {busy ? "Creating account…" : "Create account"}
+          {!busy && <PulseArrow className="h-3 w-5" />}
         </button>
       </form>
-      <p className="mt-6 text-center text-sm text-slate-600">
-        Already registered? <Link href="/login" className="text-teal-700 hover:underline">Log in</Link>
+      <p className="mt-6 text-center text-sm text-muted">
+        Already registered?{" "}
+        <Link href="/login" className="font-medium text-deep hover:underline">
+          Log in
+        </Link>
       </p>
-    </div>
+    </WelcomeShell>
   );
 }
