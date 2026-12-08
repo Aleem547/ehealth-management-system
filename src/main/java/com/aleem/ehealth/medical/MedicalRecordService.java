@@ -13,6 +13,7 @@ import com.aleem.ehealth.security.AccessGuard;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Clock;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -27,17 +28,20 @@ public class MedicalRecordService {
     private final PatientService patientService;
     private final AccessGuard accessGuard;
     private final AuditService auditService;
+    private final Clock clock;
 
     public MedicalRecordService(AppointmentRepository appointments,
                                 VisitRecordRepository records,
                                 PatientService patientService,
                                 AccessGuard accessGuard,
-                                AuditService auditService) {
+                                AuditService auditService,
+                                Clock clock) {
         this.appointments = appointments;
         this.records = records;
         this.patientService = patientService;
         this.accessGuard = accessGuard;
         this.auditService = auditService;
+        this.clock = clock;
     }
 
     // The doctor finishes a visit: the record is saved and the appointment marked completed,
@@ -50,6 +54,10 @@ public class MedicalRecordService {
 
         if (visit.getStatus() == AppointmentStatus.CANCELLED) {
             throw new ConflictException("A cancelled appointment can't have a medical record");
+        }
+        // Notes describe a visit that happened: not one that is still in the future
+        if (visit.getStartsAt().isAfter(clock.instant())) {
+            throw new ConflictException("This visit hasn't started yet, so it can't be finished");
         }
         if (records.existsByAppointmentId(appointmentId)) {
             throw new ConflictException("This visit already has a medical record, and records can't be changed");

@@ -50,6 +50,8 @@ function WeekSchedule() {
   const [detailError, setDetailError] = useState<string | null>(null);
   // The visit whose record the doctor is writing, if any
   const [finishing, setFinishing] = useState<Appointment | null>(null);
+  // Bumped after a record is saved, so an open medical history loads again
+  const [historyVersion, setHistoryVersion] = useState(0);
 
   function finish(appointment: Appointment) {
     select(appointment);
@@ -184,6 +186,7 @@ function WeekSchedule() {
           patient={selected ? (patients[selected.patientId] ?? null) : null}
           error={detailError}
           onComplete={() => selected && finish(selected)}
+          historyVersion={historyVersion}
         />
       </div>
 
@@ -194,6 +197,7 @@ function WeekSchedule() {
           onCancel={() => setFinishing(null)}
           onSaved={() => {
             setFinishing(null);
+            setHistoryVersion((v) => v + 1);
             load();
           }}
         />
@@ -233,7 +237,7 @@ function ScheduleRow({
       <span className={`font-mono text-[11px] uppercase tracking-[0.12em] ${STATUS_STYLE[appointment.status]}`}>
         {appointment.status.toLowerCase()}
       </span>
-      {appointment.status === "SCHEDULED" && (
+      {appointment.status === "SCHEDULED" && Date.parse(appointment.startsAt) <= Date.now() && (
         <button onClick={onComplete} className="min-h-11 rounded-full border border-line px-4 text-sm hover:border-tide">
           Finish visit
         </button>
@@ -248,7 +252,9 @@ function PatientPanel({
   patient,
   error,
   onComplete,
+  historyVersion,
 }: {
+  historyVersion: number;
   appointment: Appointment | null;
   patient: Patient | null;
   error: string | null;
@@ -290,7 +296,10 @@ function PatientPanel({
           {patient && (
             <dl className="grid grid-cols-2 gap-2.5">
               {tiles.map((tile) => (
-                <div key={tile.label} className="min-w-0 rounded-2xl bg-white/10 px-3.5 py-3">
+                <div
+                  key={tile.label}
+                  className={`min-w-0 rounded-2xl bg-white/10 px-3.5 py-3 ${tile.label === "Phone" ? "col-span-2" : ""}`}
+                >
                   <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-sky-200">{tile.label}</dt>
                   <dd className="mt-0.5 text-lg font-light [overflow-wrap:anywhere]">{tile.value}</dd>
                 </div>
@@ -298,9 +307,13 @@ function PatientPanel({
             </dl>
           )}
 
-          <PatientHistory key={appointment.patientId} patientId={appointment.patientId} />
+          <PatientHistory
+            key={appointment.patientId}
+            patientId={appointment.patientId}
+            version={historyVersion}
+          />
 
-          {appointment.status === "SCHEDULED" && (
+          {appointment.status === "SCHEDULED" && Date.parse(appointment.startsAt) <= Date.now() && (
             <button
               onClick={onComplete}
               className="min-h-12 rounded-full bg-white font-medium text-ocean hover:bg-sky-50"
@@ -317,12 +330,22 @@ function PatientPanel({
 
 
 // The patient's earlier visits with any doctor. Loaded only when asked: every look is audited.
-function PatientHistory({ patientId }: { patientId: number }) {
+function PatientHistory({ patientId, version }: { patientId: number; version: number }) {
   const [records, setRecords] = useState<MedicalRecord[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [opened, setOpened] = useState(false);
+
+  // After a new record is saved, an already opened history loads again
+  useEffect(() => {
+    if (opened) {
+      load();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [version]);
 
   async function load() {
+    setOpened(true);
     setBusy(true);
     try {
       setRecords(await api<MedicalRecord[]>(`/patients/${patientId}/records`));

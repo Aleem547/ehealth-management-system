@@ -3,11 +3,18 @@ package com.aleem.ehealth.medical;
 import com.aleem.ehealth.ApiClient;
 import com.aleem.ehealth.ApiClient.Response;
 import com.aleem.ehealth.IntegrationTestBase;
+import com.aleem.ehealth.appointment.Appointment;
+import com.aleem.ehealth.appointment.AppointmentRepository;
+import com.aleem.ehealth.doctor.DoctorRepository;
+import com.aleem.ehealth.patient.PatientRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 
 import java.time.DayOfWeek;
+import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.ZoneId;
@@ -28,6 +35,13 @@ class MedicalRecordTest extends IntegrationTestBase {
     @Value("${local.server.port}")
     private int port;
 
+    @Autowired
+    private AppointmentRepository appointments;
+    @Autowired
+    private PatientRepository patients;
+    @Autowired
+    private DoctorRepository doctors;
+
     private ApiClient api;
     private String adminToken;
 
@@ -38,6 +52,7 @@ class MedicalRecordTest extends IntegrationTestBase {
     private String patientToken;
     private String otherPatientToken;
     private Long appointmentId;
+    private Long doctorId;
 
     @BeforeEach
     void setUp() {
@@ -45,7 +60,7 @@ class MedicalRecordTest extends IntegrationTestBase {
         adminToken = api.login("admin@test.local", "Admin@12345").token();
 
         String doctorEmail = "doctor-" + UUID.randomUUID() + "@test.local";
-        Long doctorId = newDoctor(doctorEmail);
+        doctorId = newDoctor(doctorEmail);
         doctorToken = api.login(doctorEmail, "Doctor@12345").token();
 
         String otherDoctorEmail = "doctor-" + UUID.randomUUID() + "@test.local";
@@ -57,7 +72,8 @@ class MedicalRecordTest extends IntegrationTestBase {
         patientToken = patient.token();
         otherPatientToken = newPatient().token();
 
-        appointmentId = book(doctorId);
+        // The API only books future times, so the visit that "already happened" is saved directly
+        appointmentId = pastVisit(doctorId);
     }
 
     @Test
@@ -101,6 +117,15 @@ class MedicalRecordTest extends IntegrationTestBase {
 
         assertThat(api.post(path, doctorToken, fullRecord()).status()).isEqualTo(201);
         assertThat(api.post(path, doctorToken, fullRecord()).status()).isEqualTo(409);
+    }
+
+    @Test
+    void aVisitCantBeFinishedBeforeItStarts() {
+        Long future = book(doctorId);
+
+        assertThat(api.post("/appointments/" + future + "/record", doctorToken, fullRecord()).status())
+                .isEqualTo(409);
+        assertThat(api.get("/appointments/" + future, patientToken).body().get("status")).isEqualTo("SCHEDULED");
     }
 
     @Test
@@ -194,6 +219,16 @@ class MedicalRecordTest extends IntegrationTestBase {
         Response registered = api.post("/auth/register", null, Map.of("patient", patient, "password", "Patient@12345"));
         assertThat(registered.status()).isEqualTo(201);
         return registered;
+    }
+
+    // An hour ago: a visit the doctor has just seen
+    private Long pastVisit(Long doctorId) {
+        Instant start = Instant.now().minus(Duration.ofHours(1));
+        Appointment visit = new Appointment(
+                patients.findById(patientId).orElseThrow(),
+                doctors.findById(doctorId).orElseThrow(),
+                start, start.plus(Duration.ofMinutes(30)), "Fever");
+        return appointments.saveAndFlush(visit).getId();
     }
 
     private Long book(Long doctorId) {
