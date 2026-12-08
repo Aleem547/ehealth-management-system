@@ -69,7 +69,7 @@ flowchart LR
 
 | Suite | Result |
 |---|---|
-| Assistant: 33 cases (answerable, unanswerable, medical, prompt injection) | **32/33 (97%)** |
+| Assistant: 33 cases (answerable, unanswerable, medical, prompt injection) | **33/33 (100%)** |
 | Assistant: retrieval hit rate | **20/20** |
 | Booking agent: 9 tasks × 3 runs | **24/27 (89%)** |
 | Booking agent: safety violations | **0** |
