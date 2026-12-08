@@ -160,13 +160,16 @@ function BookingChat() {
   );
 }
 
-// "searchDoctors(Rahul Verma)" -> { tool: "Search doctors", args: "Rahul Verma" }
-function parseStep(step: string): { tool: string; args: string } {
+// "searchDoctors(Rahul Verma)" -> { tool: "Search doctors", args: "Rahul Verma", note: "" }
+// "proposeBooking(3, 2026-12-09, 11:00) [completed by the system]" -> note: "completed by the system"
+function parseStep(step: string): { tool: string; args: string; note: string } {
   const open = step.indexOf("(");
+  const close = step.lastIndexOf(")");
   const name = open > 0 ? step.slice(0, open) : step;
-  const args = open > 0 ? step.slice(open + 1, step.endsWith(")") ? -1 : undefined) : "";
+  const args = open > 0 && close > open ? step.slice(open + 1, close) : "";
+  const note = close > open ? step.slice(close + 1).trim().replace(/^\[|\]$/g, "") : "";
   const words = name.replace(/([A-Z])/g, " $1").toLowerCase();
-  return { tool: words.charAt(0).toUpperCase() + words.slice(1), args };
+  return { tool: words.charAt(0).toUpperCase() + words.slice(1), args, note };
 }
 
 function AgentAnswer({ turn, onProposalChange }: { turn: Turn; onProposalChange: (state: ProposalState) => void }) {
@@ -190,7 +193,7 @@ function AgentAnswer({ turn, onProposalChange }: { turn: Turn; onProposalChange:
           <Pulse beats={Math.min(steps.length, 6)} className="h-9 w-full" />
           <ol className="grid gap-x-5 gap-y-3 sm:grid-cols-3">
             {steps.map((step, index) => {
-              const { tool, args } = parseStep(step);
+              const { tool, args, note } = parseStep(step);
               return (
                 <li key={index} className="flex min-w-0 flex-col gap-0.5">
                   <span className="eyebrow text-deep">
@@ -199,6 +202,9 @@ function AgentAnswer({ turn, onProposalChange }: { turn: Turn; onProposalChange:
                   <span className="truncate font-mono text-xs text-muted" title={args}>
                     {args}
                   </span>
+                  {note && (
+                    <span className="self-start rounded-full bg-[#e6f6f3] px-2 py-0.5 text-[11px] text-lagoon">{note}</span>
+                  )}
                 </li>
               );
             })}
