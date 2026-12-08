@@ -31,8 +31,9 @@ export function WelcomeShell({ step, title, corner, children }: WelcomeShellProp
       <header className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-2.5">
           <PulseIcon className="h-6 w-6 text-tide" />
-          <span className="font-semibold">Defence General</span>
-          <span className="eyebrow">Hospital</span>
+          <span className="font-semibold">
+            Defence General <span className="font-normal text-muted">Hospital</span>
+          </span>
         </div>
         <Link
           href={corner.href}

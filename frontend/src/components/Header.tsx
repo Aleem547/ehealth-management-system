@@ -35,8 +35,9 @@ export function Header() {
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-[28px] border border-line bg-white/80 py-2 pl-5 pr-2 backdrop-blur">
         <Link href={session ? homeFor(session.role) : "/login"} className="flex items-center gap-2.5 text-ink">
           <PulseIcon className="h-5 w-5 text-deep" />
-          <span className="font-semibold">Defence General</span>
-          <span className="eyebrow">Hospital</span>
+          <span className="font-semibold">
+            Defence General <span className="font-normal text-muted">Hospital</span>
+          </span>
         </Link>
 
         {links.length > 0 && (
