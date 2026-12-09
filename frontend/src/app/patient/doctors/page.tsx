@@ -95,7 +95,7 @@ function DoctorFinder() {
       {departments && shownDepartments.length === 0 && (
         <p className="text-muted">
           Nothing matches “{query}”. Try another word, or{" "}
-          <Link href="/patient/book" className="text-deep hover:underline">
+          <Link href="/patient/care" className="text-deep hover:underline">
             describe what you need to the AI assistant
           </Link>
           .
@@ -163,7 +163,7 @@ function DoctorFinder() {
           </div>
           <p className="text-sm text-sky-100">
             Not sure this is the right department?{" "}
-            <Link href="/patient/book" className="text-white underline">
+            <Link href="/patient/care" className="text-white underline">
               Ask the AI assistant
             </Link>{" "}
             and describe what you need.

@@ -110,8 +110,8 @@ function PatientDashboard() {
       <section className="grid gap-4 md:grid-cols-3">
         {next ? <NextAppointmentCard appointment={next} /> : <NothingBookedCard />}
         <div className="flex flex-col gap-4">
-          <ShortcutCard href="/patient/book" label="AI booking" text="Book in one sentence" />
-          <ShortcutCard href="/patient/assistant" label="Ask the hospital" text="Visiting hours, pharmacy" />
+          <ShortcutCard href="/patient/care" label="AI booking" text="Book in one sentence" />
+          <ShortcutCard href="/patient/care" label="AI booking · questions" text="Visiting hours, pharmacy, app help" />
         </div>
       </section>
 

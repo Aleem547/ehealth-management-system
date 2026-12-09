@@ -20,7 +20,7 @@ import java.util.regex.Pattern;
 // Rule: a weekday means the first such day AFTER today, with or without "next".
 // A weekday written together with an exact date ("Monday 7 December") is left alone:
 // the patient already told us the date, and we must never replace it.
-final class RelativeDates {
+public final class RelativeDates {
 
     private static final String MONTHS =
             "january|february|march|april|may|june|july|august|september|october|november|december";
@@ -55,7 +55,7 @@ final class RelativeDates {
 
     // Every day the patient named, in words or as an exact date.
     // When there are any, a proposal may only use one of them.
-    static Set<LocalDate> datesIn(String message, LocalDate today) {
+    public static Set<LocalDate> datesIn(String message, LocalDate today) {
         Set<LocalDate> dates = new LinkedHashSet<>(found(message, today).values());
 
         Matcher dayMonth = DAY_MONTH.matcher(message);

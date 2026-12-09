@@ -344,7 +344,7 @@ public class AppointmentAgentTools {
     }
 
     // Every clock time written in a text: "10:00", "10:30 am", "4pm" -> 10:00, 10:30, 16:00
-    static Set<LocalTime> timesIn(String text) {
+    public static Set<LocalTime> timesIn(String text) {
         Set<LocalTime> found = new HashSet<>();
         Matcher matcher = CLOCK_TIME.matcher(text);
         while (matcher.find()) {

@@ -140,3 +140,19 @@ export interface Reminder {
   createdAt: string;
   read: boolean;
 }
+
+
+// POST /api/care (CareResponse.java): one answer from either assistant
+export type CareRoute = "BOOKING" | "QUESTION";
+
+export interface CareResponse {
+  route: CareRoute;
+  reply: string;
+  // QUESTION answers: the documents the answer came from
+  sources: Citation[];
+  grounded: boolean;
+  // BOOKING answers: a booking waiting for Confirm, or null
+  proposal: BookingProposal | null;
+  // "route BOOKING (…)" first, then every tool the agent called
+  steps: string[];
+}

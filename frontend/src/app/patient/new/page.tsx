@@ -344,7 +344,7 @@ function BookingFlow() {
 
       <p className="text-center text-sm text-muted">
         Prefer to just say what you need?{" "}
-        <Link href="/patient/book" className="text-deep hover:underline">
+        <Link href="/patient/care" className="text-deep hover:underline">
           Book with the AI assistant
         </Link>
       </p>
