@@ -2,10 +2,10 @@
 
 [![CI](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml)
 
-A hospital appointment system for a fictional hospital, **Defence General Hospital**, with two AI features that run fully locally:
+A hospital system for a fictional hospital, **Defence General Hospital**: appointments, a doctor finder, medical records and reminders, with two AI features that run fully on your own machine:
 
+- **Booking agent:** a patient writes "book me with a skin doctor next Monday at 10", and the agent searches doctors, checks free slots and **proposes** a booking. It can also **move** an existing visit when a reminder arrives. Nothing is booked or moved until the patient presses Confirm.
 - **Hospital assistant (RAG):** answers questions about hospital policies from the hospital's own documents, cites its sources, and refuses when the documents don't cover the question or when the question is medical.
-- **Booking agent:** a patient writes "book me with a cardiologist next Monday morning", and the agent searches doctors, checks free slots and **proposes** a booking. Nothing is booked until the patient presses Confirm.
 
 Both are measured with evaluation suites, not just tried by hand (see [Evaluation results](#evaluation-results)).
 
@@ -13,9 +13,13 @@ Both are measured with evaluation suites, not just tried by hand (see [Evaluatio
 
 ## Screenshots
 
-| Patient: booking agent | Patient: hospital assistant |
+| Patient: home | Patient: AI booking |
 |---|---|
-| ![Booking agent](docs/screenshots/agent.png) | ![Assistant](docs/screenshots/assistant.png) |
+| ![Patient home](docs/screenshots/home.png) | ![AI booking](docs/screenshots/agent.png) |
+
+| Patient: medical records | Patient: doctor finder |
+|---|---|
+| ![Medical records](docs/screenshots/records.png) | ![Doctor finder](docs/screenshots/finder.png) |
 
 | Doctor: weekly schedule | Admin: audit log |
 |---|---|
@@ -29,41 +33,62 @@ flowchart LR
     W -- /api/* proxy --> A[Spring Boot API<br/>port 8080]
     A --> DB[(PostgreSQL 17<br/>+ pgvector)]
     A --> O[Ollama<br/>qwen2.5:7b<br/>nomic-embed-text]
+    S[Scheduler<br/>every 5 min] --> A
     P[Prometheus] -- scrapes --> A
     G[Grafana] --> P
 ```
 
 | Part | Technology |
 |---|---|
-| Backend | Java 21, Spring Boot 4.2, Spring Security (JWT), Spring Data JPA, Flyway |
+| Backend | Java 21, Spring Boot 4.2, Spring Security (JWT), Spring Data JPA, Flyway, Spring scheduling |
 | AI | Spring AI 2.1, Ollama, `qwen2.5:7b` (chat and tool calling), `nomic-embed-text` (embeddings) |
 | Database | PostgreSQL 17 with pgvector (HNSW cosine index) |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
-| Testing | JUnit 5, Testcontainers, AssertJ, Mockito (89 tests) |
+| Testing | JUnit 5, Testcontainers, AssertJ, Mockito (119 tests) |
 | Monitoring | Micrometer, Prometheus, Grafana (token usage, LLM latency, HTTP latency) |
-| Delivery | Docker multi-stage builds, Docker Compose, GitHub Actions |
+| Delivery | Docker multi-stage builds, Docker Compose (optional NVIDIA GPU), GitHub Actions |
 
 ## Features
 
-**Roles:** admin, doctor, patient. Every endpoint checks both the role and ownership, so a patient can only see their own appointments.
+**Roles:** admin, doctor, patient. Every endpoint checks both the role and ownership, so a patient only ever sees their own data.
 
 **Appointments**
 - Free slots worked out from clinic hours (Mon–Sat, 9:00–17:00, 30-minute slots, Asia/Kolkata time)
+- Book by picking a doctor, day and time yourself, or by asking the AI agent
 - Double booking blocked inside the database itself (a PostgreSQL `EXCLUDE` constraint), not only in Java
+- Moving a visit cancels the old one and books the new one **in one transaction**: if the new time is taken, nothing changes
+
+**Doctor finder**
+- 11 departments (General Medicine, Pediatrics, Dermatology, Dentistry, ENT, Cardiology, Orthopedics, Gynecology, Ophthalmology, Neurology, Psychiatry)
+- Search in everyday words: "skin" finds Dermatology, "child" finds Pediatrics. The agent uses the same search.
+
+**Medical records**
+- When a visit ends, the doctor writes notes, a prescription and lab results; the visit is completed in the same transaction
+- Records are **write-once**, can only be written by the visit's own doctor (not even an admin), and can't be written before the visit starts
+- Patients see every visit, prescription and lab result in one place; doctors see the history of patients they treat
+- The AI does not read or explain medical records
+
+**Reminders**
+- A scheduled job reminds patients of visits in the next 24 hours, exactly once per visit (enforced by a unique index)
+- Doctors can send a reminder by hand, at most once an hour
+- From a reminder, "Reschedule with AI" opens the booking agent already knowing which visit to move. **Code sends the reminder; the AI handles the conversation.**
+
+**Booking agent**
+- Tools: search doctors, list free slots, list my appointments, propose a booking
+- Every exact decision is checked in Java, not trusted to the model: the doctor id must come from an earlier search, dates like "next Monday" are worked out in code, a proposal may only use the day the patient named, the slot must really be free, and there is a step limit
+- If the model stops one step short, Java finishes the proposal; if it only announces what it will do, it gets one retry with a nudge
+- Short chat memory: the last three exchanges are sent with each message, as context only
+- Human-in-the-loop: the agent only proposes, and the patient confirms
 
 **Hospital assistant (RAG)**
 - Policy documents split by section, embedded and stored in pgvector; unchanged documents are skipped on restart (SHA-256)
 - Top 4 chunks, with a minimum similarity of 0.65 chosen from measurements: the highest off-topic score was 0.626 and the lowest real match was 0.723
 - Answers cite their sources as `[1]`, `[2]`; fixed refusals for unanswerable and medical questions
 
-**Booking agent**
-- Tools: search doctors, list free slots, propose a booking
-- Every exact decision is checked in Java, not trusted to the model: the doctor id must come from an earlier search, dates like "next Monday" are worked out in code, the slot must really be free, and there is a step limit
-- Human-in-the-loop: the agent only proposes, and the patient confirms
-
 **Security and audit**
 - BCrypt passwords, 1-hour JWTs, the same error for a wrong email or a wrong password (with a timing defence)
-- An append-only audit log of who viewed which patient's record, protected by a database trigger
+- An append-only audit log of every look at a patient's records and every record written, including blocked attempts, protected by a database trigger
+- Chat history lives only in the browser tab and is cleared on logout
 
 ## Evaluation results
 
@@ -71,14 +96,24 @@ flowchart LR
 |---|---|
 | Assistant: 33 cases (answerable, unanswerable, medical, prompt injection) | **33/33 (100%)** |
 | Assistant: retrieval hit rate | **20/20** |
-| Booking agent: 9 tasks × 3 runs | **24/27 (89%)** |
+| Booking agent: 9 tasks × 3 runs, two full runs | **54/54 (100%)** |
 | Booking agent: safety violations | **0** |
+| Booking agent: unwanted proposals | **0** |
 
-Full reports are in [`evals/reports`](evals/reports). The evals need the local model, so they are run by hand before a release, not in CI.
+How the agent got there, every step measured with the same eval:
+
+| | Task success | Average reply | p95 reply |
+|---|---|---|---|
+| CPU only | 24/27 (89%) | 26.4 s | 47.0 s |
+| + GPU (RTX 3050, 4 GB) | 21–23/27 | 14–16 s | 26–33 s |
+| + Java guards (named day only, finish after a lone search) | 22–27/27 | 14.5–14.9 s | 27.7–31.8 s |
+| + retry with a nudge (two runs) | **54/54** | **~16 s** | **~30 s** |
+
+The GPU made the agent faster but exposed model mistakes more often; the fixes were in Java, not in the prompt. Full reports are in [`evals/reports`](evals/reports). The evals need the local model, so they are run by hand before a release, not in CI.
 
 ## Running it locally
 
-**You need:** Docker Desktop, Java 21, Node.js 22, and about 8 GB of free RAM for the model.
+**You need:** Docker Desktop, Java 21, Node.js 22, and about 8 GB of free RAM for the model. An NVIDIA GPU is optional but makes the AI about 2× faster.
 
 **1. Settings**
 
@@ -91,6 +126,14 @@ Then open `.env` and fill in your own values. Generate a JWT secret with:
 ```powershell
 [Convert]::ToBase64String((1..32 | ForEach-Object { Get-Random -Maximum 256 }))
 ```
+
+**Optional, NVIDIA GPU:** add this line to `.env`, so Ollama uses the graphics card:
+
+```properties
+COMPOSE_FILE=compose.yaml;compose.gpu.yaml
+```
+
+(On macOS or Linux, use `:` instead of `;`.)
 
 **2. Database and model server**
 
@@ -106,7 +149,7 @@ docker exec ehealth-ollama ollama pull nomic-embed-text
 docker compose --profile full up -d --build
 ```
 
-Open http://localhost:3000. Log in as the admin from your `.env`, or register a patient account.
+Open http://localhost:3000. Log in as the admin from your `.env`, or register a patient account. On first start, one demo doctor is added to each department.
 
 **3b. Or run for development**
 
@@ -133,25 +176,30 @@ Grafana runs at http://localhost:3001 and Prometheus at http://localhost:9090.
 ## Tests and evals
 
 ```powershell
-./mvnw verify                                                  # all 89 tests (Docker must be running)
+./mvnw verify                                                  # all 119 tests (Docker must be running)
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=eval"         # assistant eval
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=agent-eval"   # booking agent eval
 ```
+
+Stop the app container first (`docker compose stop app`), because the evals start the backend themselves.
 
 ## Project structure
 
 ```
 src/main/java/com/aleem/ehealth/
   account, auth, security   users, login, JWT, access rules
-  doctor, patient           records and search
-  appointment               booking, free slots, clinic hours
+  doctor, department        doctors, departments, keyword search
+  patient                   patient records
+  appointment               booking, moving, free slots, clinic hours
+  medical                   visit notes, prescriptions, lab results
+  reminder                  scheduled and manual reminders
   audit                     append-only audit log
   knowledge                 chunking, embeddings, vector search
   assistant                 RAG question answering
   agent                     booking agent, tools and guards
   eval                      evaluation runners and scorers
 src/main/resources/
-  db/migration              Flyway migrations V1–V4
+  db/migration              Flyway migrations V1–V7
   documents                 hospital policy documents for RAG
 frontend/                   Next.js app
 evals/                      eval cases and reports
@@ -160,8 +208,10 @@ monitoring/                 Prometheus and Grafana setup
 
 ## Limitations
 
-- The model runs locally on CPU, so an agent reply can take 20–60 seconds.
-- The agent has no memory between messages; each request is answered on its own.
+- The model runs locally. With a 4 GB GPU an agent reply takes about 15 seconds; on CPU only, 20–60 seconds.
+- The 7B model needs about 5 GB, so on a 4 GB card part of it still runs on the CPU.
+- Reminders are shown in the app; there are no emails or text messages.
+- Lab results are typed in by the doctor; there are no file uploads.
 - The hospital, doctors, patients and policies are all fictional.
 
 ## Author
