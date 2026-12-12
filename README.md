@@ -15,9 +15,9 @@ Both are measured with evaluation suites, not just tried by hand (see [Evaluatio
 
 ## Demo
 
-[![Watch the 1.5-minute demo](docs/demo/demo-thumb.jpg)](docs/demo/ehealth-demo.mp4)
+https://github.com/user-attachments/assets/12811d62-08c6-4693-83c2-339e1791cbe6
 
-A 97-second walkthrough: AI booking, hospital questions with sources, doctor finder, records, the doctor view, a blocked access attempt and the audit log. Click the picture to play it.
+A 97-second walkthrough: AI booking, hospital questions with sources, doctor finder, records, the doctor view, a blocked access attempt and the audit log. Press play to watch it.
 
 ## Screenshots
 
