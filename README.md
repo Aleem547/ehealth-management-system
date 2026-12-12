@@ -13,6 +13,12 @@ Both are measured with evaluation suites, not just tried by hand (see [Evaluatio
 
 > All data is synthetic. This is a portfolio project, not a medical device.
 
+## Demo
+
+[![Watch the 1.5-minute demo](docs/demo/demo-thumb.jpg)](docs/demo/ehealth-demo.mp4)
+
+A 97-second walkthrough: AI booking, hospital questions with sources, doctor finder, records, the doctor view, a blocked access attempt and the audit log. Click the picture to play it.
+
 ## Screenshots
 
 | Patient: home | Patient: AI booking chat |
