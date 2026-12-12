@@ -1,0 +1,14 @@
+# Loaded only with the "router-eval" profile, on top of application.yaml
+server:
+  # Any free port, so it never clashes with the app on 8080
+  port: 0
+
+app:
+  knowledge:
+    # The router never reads documents, so don't spend time on them
+    ingest-on-startup: false
+  reminders:
+    enabled: false
+  eval:
+    router-cases: evals/router-cases.json
+    report-dir: evals/reports

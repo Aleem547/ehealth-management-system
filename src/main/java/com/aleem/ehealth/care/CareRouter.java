@@ -32,7 +32,7 @@ public class CareRouter {
     // "How do I book…", "Where can I see…": a question about the app, not a request to act.
     // Not "Can I…": "Can I book Dr. Rao on Monday?" is a real booking request.
     private static final Pattern HOW_TO = Pattern.compile(
-            "^\\s*(how (do|can|should) i|how to|where (do|can) i|what happens|why)\\b",
+            "^\\s*(how (do|can|should) i|how (early|late|long|soon|much|often)|how to|where (do|can) i|what happens|why)\\b",
             Pattern.CASE_INSENSITIVE);
 
     private static final String CLASSIFY_PROMPT = """

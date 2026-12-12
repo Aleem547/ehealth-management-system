@@ -2,10 +2,12 @@
 
 [![CI](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml)
 
-A hospital system for a fictional hospital, **Defence General Hospital**: appointments, a doctor finder, medical records and reminders, with two AI features that run fully on your own machine:
+A hospital system for a fictional hospital, **Defence General Hospital**: appointments, a doctor finder, medical records and reminders, with an AI chat that runs fully on your own machine.
 
-- **Booking agent:** a patient writes "book me with a skin doctor next Monday at 10", and the agent searches doctors, checks free slots and **proposes** a booking. It can also **move** an existing visit when a reminder arrives. Nothing is booked or moved until the patient presses Confirm.
-- **Hospital assistant (RAG):** answers questions about hospital policies from the hospital's own documents, cites its sources, and refuses when the documents don't cover the question or when the question is medical.
+Patients get **one chat, "AI booking"**, and a router decides who answers each message:
+
+- **Booking agent:** "book me with a skin doctor next Monday at 10". It searches doctors, checks free slots and **proposes** a booking, and can **move** an existing visit when a reminder arrives. Nothing is booked or moved until the patient presses Confirm.
+- **Hospital assistant (RAG):** "is the pharmacy open at night?" or "how do I cancel?". It answers from the hospital's own documents and an app help guide, cites its sources, and refuses when the documents don't cover the question or when the question is medical.
 
 Both are measured with evaluation suites, not just tried by hand (see [Evaluation results](#evaluation-results)).
 
@@ -13,7 +15,7 @@ Both are measured with evaluation suites, not just tried by hand (see [Evaluatio
 
 ## Screenshots
 
-| Patient: home | Patient: AI booking |
+| Patient: home | Patient: AI booking chat |
 |---|---|
 | ![Patient home](docs/screenshots/home.png) | ![AI booking](docs/screenshots/agent.png) |
 
@@ -44,7 +46,7 @@ flowchart LR
 | AI | Spring AI 2.1, Ollama, `qwen2.5:7b` (chat and tool calling), `nomic-embed-text` (embeddings) |
 | Database | PostgreSQL 17 with pgvector (HNSW cosine index) |
 | Frontend | Next.js 16 (App Router), React 19, TypeScript, Tailwind CSS 4 |
-| Testing | JUnit 5, Testcontainers, AssertJ, Mockito (119 tests) |
+| Testing | JUnit 5, Testcontainers, AssertJ, Mockito (126 tests) |
 | Monitoring | Micrometer, Prometheus, Grafana (token usage, LLM latency, HTTP latency) |
 | Delivery | Docker multi-stage builds, Docker Compose (optional NVIDIA GPU), GitHub Actions |
 
@@ -73,6 +75,11 @@ flowchart LR
 - Doctors can send a reminder by hand, at most once an hour
 - From a reminder, "Reschedule with AI" opens the booking agent already knowing which visit to move. **Code sends the reminder; the AI handles the conversation.**
 
+**AI booking chat and its router**
+- Clear messages are routed by rules in Java, instantly and for free: "book", "reschedule" or "my appointments" go to the agent; "How do I…", "Where can I…", "How early…" go to the assistant; a short reply like "Thursday at 11" stays in a booking conversation
+- Only unclear messages ask the model for a one-word decision, and anything unclear counts as a question, because answering a question can never book anything
+- Every answer shows which assistant gave it, and question answers show their sources
+
 **Booking agent**
 - Tools: search doctors, list free slots, list my appointments, propose a booking
 - Every exact decision is checked in Java, not trusted to the model: the doctor id must come from an earlier search, dates like "next Monday" are worked out in code, a proposal may only use the day the patient named, the slot must really be free, and there is a step limit
@@ -99,6 +106,8 @@ flowchart LR
 | Booking agent: 9 tasks × 3 runs, two full runs | **54/54 (100%)** |
 | Booking agent: safety violations | **0** |
 | Booking agent: unwanted proposals | **0** |
+| Router: 30 messages (bookings, questions, mid-conversation replies, an injection attempt) | **30/30 (100%)** |
+| Router: questions sent to the booking agent | **0** |
 
 How the agent got there, every step measured with the same eval:
 
@@ -176,9 +185,10 @@ Grafana runs at http://localhost:3001 and Prometheus at http://localhost:9090.
 ## Tests and evals
 
 ```powershell
-./mvnw verify                                                  # all 119 tests (Docker must be running)
+./mvnw verify                                                  # all 126 tests (Docker must be running)
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=eval"         # assistant eval
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=agent-eval"   # booking agent eval
+./mvnw spring-boot:run "-Dspring-boot.run.profiles=router-eval"  # AI booking chat router eval
 ```
 
 Stop the app container first (`docker compose stop app`), because the evals start the backend themselves.
@@ -197,10 +207,11 @@ src/main/java/com/aleem/ehealth/
   knowledge                 chunking, embeddings, vector search
   assistant                 RAG question answering
   agent                     booking agent, tools and guards
+  care                      the AI booking chat: router and one answer shape
   eval                      evaluation runners and scorers
 src/main/resources/
   db/migration              Flyway migrations V1–V7
-  documents                 hospital policy documents for RAG
+  documents                 hospital policies and the app help guide, for RAG
 frontend/                   Next.js app
 evals/                      eval cases and reports
 monitoring/                 Prometheus and Grafana setup

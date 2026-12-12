@@ -36,6 +36,8 @@ class CareRouterTest {
         assertThat(rules("How do I book an appointment?")).contains(Route.QUESTION);
         assertThat(rules("How can I cancel my appointment?")).contains(Route.QUESTION);
         assertThat(rules("Where can I see my prescriptions?")).contains(Route.QUESTION);
+        // Router eval R21: the model sent this to booking because it mentions an appointment
+        assertThat(rules("How early should I arrive for my appointment?")).contains(Route.QUESTION);
     }
 
     @Test
