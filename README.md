@@ -17,7 +17,7 @@ Both are measured with evaluation suites, not just tried by hand (see [Evaluatio
 
 | Patient: home | Patient: AI booking chat |
 |---|---|
-| ![Patient home](docs/screenshots/home.png) | ![AI booking](docs/screenshots/agent.png) |
+| ![Patient home](docs/screenshots/home.png) | ![AI booking](docs/screenshots/ai-booking.png) |
 
 | Patient: medical records | Patient: doctor finder |
 |---|---|
@@ -25,7 +25,7 @@ Both are measured with evaluation suites, not just tried by hand (see [Evaluatio
 
 | Doctor: weekly schedule | Admin: audit log |
 |---|---|
-| ![Doctor schedule](docs/screenshots/doctor.png) | ![Audit log](docs/screenshots/audit.png) |
+| ![Doctor schedule](docs/screenshots/doctor-week.png) | ![Audit log](docs/screenshots/audit-log.png) |
 
 ## Architecture
 
