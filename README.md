@@ -9,8 +9,10 @@ A hospital system for a fictional hospital, **Defence General Hospital**: appoin
 | Role | Email | Password |
 |---|---|---|
 | Patient | `neha.kapoor@example.com` | `Patient@12345` |
+| Patient | `priya.sharma@example.com` | `Patient@12345` |
+| Doctor (Dr. Sara Thomas, General Medicine) | `doctor@ehealth.demo` | `Doctor@12345` |
 
-The demo runs on free servers that sleep when nobody uses them. If you're the first visitor in a while, the site shows a "waking up" card for 1–3 minutes, then works normally. Please don't type real personal or medical information: everything here is fictional.
+The demo runs on free servers that sleep when nobody uses them. If you're the first visitor in a while, the site shows a "waking up" card for 1–3 minutes, then works normally. The admin login is kept private so the demo stays clean; the admin pages are shown in the screenshots below. Please don't type real personal or medical information: everything here is fictional.
 
 Patients get **one chat, "AI booking"**, and a router decides who answers each message:
 
