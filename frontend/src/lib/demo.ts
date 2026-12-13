@@ -14,13 +14,13 @@ export const demoLoginsEnabled = process.env.NEXT_PUBLIC_DEMO_LOGINS !== "off";
 export const demoLogins: DemoLogin[] = [
   {
     label: "Try as a patient",
-    hint: "Neha · book with AI, ask questions",
+    hint: "Book with the AI assistant, ask questions",
     email: "neha.kapoor@example.com",
     password: "Patient@12345",
   },
   {
     label: "Try as a doctor",
-    hint: "Dr. Sara Thomas · weekly schedule, visits",
+    hint: "Dr. Sara Thomas · weekly schedule, visit notes",
     email: "doctor@ehealth.demo",
     password: "Doctor@12345",
   },

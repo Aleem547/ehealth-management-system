@@ -83,17 +83,20 @@ export default function LoginPage() {
         <section className="mt-6 rounded-3xl border border-line bg-white/70 p-4">
           <p className="eyebrow">Just looking around?</p>
           <p className="mt-1 text-sm text-muted">Open the demo with one click. Everything in it is fictional.</p>
-          <div className="mt-3 grid gap-2 sm:grid-cols-2">
+          <div className="mt-3 flex flex-col gap-2">
             {demoLogins.map((demo) => (
               <button
                 key={demo.email}
                 type="button"
                 disabled={busy}
                 onClick={() => tryDemo(demo)}
-                className="rounded-2xl border border-line bg-white px-4 py-3 text-left hover:border-tide disabled:opacity-50"
+                className="flex items-center justify-between gap-3 rounded-2xl border border-line bg-white px-4 py-3 text-left hover:border-tide disabled:opacity-50"
               >
-                <span className="block font-medium text-deep">{demo.label}</span>
-                <span className="block text-xs text-muted">{demo.hint}</span>
+                <span>
+                  <span className="block font-medium text-deep">{demo.label}</span>
+                  <span className="block text-xs text-muted">{demo.hint}</span>
+                </span>
+                <PulseArrow className="h-3 w-5 shrink-0 text-deep" />
               </button>
             ))}
           </div>
