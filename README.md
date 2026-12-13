@@ -2,7 +2,15 @@
 
 [![CI](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml/badge.svg)](https://github.com/Aleem547/ehealth-management-system/actions/workflows/ci.yml)
 
-A hospital system for a fictional hospital, **Defence General Hospital**: appointments, a doctor finder, medical records and reminders, with an AI chat that runs fully on your own machine.
+A hospital system for a fictional hospital, **Defence General Hospital**: appointments, a doctor finder, medical records and reminders, with an AI chat that runs fully on your own machine (Ollama), or on Google Gemini in the free online demo.
+
+**🔗 Live demo: [ehealth-psi.vercel.app](https://ehealth-psi.vercel.app)**
+
+| Role | Email | Password |
+|---|---|---|
+| Patient | `neha.kapoor@example.com` | `Patient@12345` |
+
+The demo runs on free servers that sleep when nobody uses them. If you're the first visitor in a while, the site shows a "waking up" card for 1–3 minutes, then works normally. Please don't type real personal or medical information: everything here is fictional.
 
 Patients get **one chat, "AI booking"**, and a router decides who answers each message:
 
@@ -124,7 +132,31 @@ How the agent got there, every step measured with the same eval:
 | + Java guards (named day only, finish after a lone search) | 22–27/27 | 14.5–14.9 s | 27.7–31.8 s |
 | + retry with a nudge (two runs) | **54/54** | **~16 s** | **~30 s** |
 
-The GPU made the agent faster but exposed model mistakes more often; the fixes were in Java, not in the prompt. Full reports are in [`evals/reports`](evals/reports). The evals need the local model, so they are run by hand before a release, not in CI.
+The GPU made the agent faster but exposed model mistakes more often; the fixes were in Java, not in the prompt. Full reports are in [`evals/reports`](evals/reports). The evals need a real model, so they are run by hand before a release, not in CI.
+
+**The online version (Gemini) on the same evals**, run once each with `gemini-3.5-flash-lite`:
+
+| Suite | Result |
+|---|---|
+| Router | **30/30**, 0 questions sent to the booking agent |
+| Assistant | **32/33**, retrieval 19/20; the one miss was a Gemini server error, not a wrong answer |
+| Booking agent | **8/9**, 0 safety violations, 0 unwanted proposals; the miss was the same server error |
+| Average reply | 1.5–3.5 s |
+
+Those server errors led to one fix: every AI call is now retried once, and if it fails again the patient gets a friendly "please try again" message instead of an error page.
+
+## Online deployment
+
+The live demo uses only free plans, with no credit card on file anywhere:
+
+| Part | Host | Notes |
+|---|---|---|
+| Website (Next.js) | Vercel | forwards `/api/...` to the backend, so the browser sees one site |
+| Backend (Spring Boot, Docker) | Render, Singapore | 512 MB RAM, 0.1 CPU; sleeps after 15 idle minutes |
+| Database (PostgreSQL 17 + pgvector) | Neon, Singapore | Flyway creates the tables on the first start |
+| AI chat and embeddings | Google Gemini API, free tier | `cloud` profile; locally the app keeps using Ollama |
+
+Everything online is set by the `cloud` Spring profile ([`application-cloud.yaml`](src/main/resources/application-cloud.yaml)) and environment variables; [`.env.cloud.example`](.env.cloud.example) lists them. Online, only `/actuator/health` is public. Before deploying, [`compose.cloud-test.yaml`](compose.cloud-test.yaml) runs the same setup on a laptop, squeezed to Render's 512 MB and 0.1 CPU. Render redeploys only after the GitHub Actions tests pass.
 
 ## Running it locally
 
@@ -227,6 +259,7 @@ monitoring/                 Prometheus and Grafana setup
 
 - The model runs locally. With a 4 GB GPU an agent reply takes about 15 seconds; on CPU only, 20–60 seconds.
 - The 7B model needs about 5 GB, so on a 4 GB card part of it still runs on the CPU.
+- The free online server sleeps after 15 idle minutes and takes 1–3 minutes to wake up. Gemini's free tier also limits how many requests it accepts per minute and per day.
 - Reminders are shown in the app; there are no emails or text messages.
 - Lab results are typed in by the doctor; there are no file uploads.
 - The hospital, doctors, patients and policies are all fictional.
