@@ -3,7 +3,6 @@ package com.aleem.ehealth.medical;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.PastOrPresent;
 import jakarta.validation.constraints.Size;
 
 import java.time.LocalDate;
@@ -30,6 +29,8 @@ public record WriteRecordRequest(
             @NotBlank @Size(max = 200) String result,
             @Size(max = 50) String unit,
             @Size(max = 100) String referenceRange,
-            @NotNull @PastOrPresent LocalDate takenOn) {
+            // Not in the future: checked in MedicalRecordService against the hospital's date,
+            // because @PastOrPresent would use the server's time zone (UTC on Render)
+            @NotNull LocalDate takenOn) {
     }
 }

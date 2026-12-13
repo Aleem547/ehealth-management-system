@@ -3,6 +3,7 @@ package com.aleem.ehealth.medical;
 import com.aleem.ehealth.appointment.Appointment;
 import com.aleem.ehealth.appointment.AppointmentRepository;
 import com.aleem.ehealth.appointment.AppointmentStatus;
+import com.aleem.ehealth.appointment.ClinicHours;
 import com.aleem.ehealth.audit.AuditAction;
 import com.aleem.ehealth.audit.AuditOutcome;
 import com.aleem.ehealth.audit.AuditService;
@@ -14,6 +15,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -28,6 +30,7 @@ public class MedicalRecordService {
     private final PatientService patientService;
     private final AccessGuard accessGuard;
     private final AuditService auditService;
+    private final ClinicHours hours;
     private final Clock clock;
 
     public MedicalRecordService(AppointmentRepository appointments,
@@ -35,12 +38,14 @@ public class MedicalRecordService {
                                 PatientService patientService,
                                 AccessGuard accessGuard,
                                 AuditService auditService,
+                                ClinicHours hours,
                                 Clock clock) {
         this.appointments = appointments;
         this.records = records;
         this.patientService = patientService;
         this.accessGuard = accessGuard;
         this.auditService = auditService;
+        this.hours = hours;
         this.clock = clock;
     }
 
@@ -61,6 +66,13 @@ public class MedicalRecordService {
         }
         if (records.existsByAppointmentId(appointmentId)) {
             throw new ConflictException("This visit already has a medical record, and records can't be changed");
+        }
+        // "Today" is the hospital's date in India, whatever time zone the server runs in
+        LocalDate hospitalToday = LocalDate.now(clock.withZone(hours.zone()));
+        for (WriteRecordRequest.Lab lab : orEmpty(request.labResults())) {
+            if (lab.takenOn().isAfter(hospitalToday)) {
+                throw new IllegalArgumentException("A lab result can't be dated in the future");
+            }
         }
         // A doctor may have pressed "Mark completed" earlier: the record can still be written
         if (visit.getStatus() == AppointmentStatus.SCHEDULED) {

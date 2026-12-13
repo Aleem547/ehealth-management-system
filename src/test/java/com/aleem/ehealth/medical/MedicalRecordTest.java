@@ -129,6 +129,20 @@ class MedicalRecordTest extends IntegrationTestBase {
     }
 
     @Test
+    void aLabResultCantBeDatedInTheFuture() {
+        String tomorrow = LocalDate.now(INDIA).plusDays(1).toString();
+        Map<String, Object> record = Map.of(
+                "notes", "Checked bloods.",
+                "labResults", List.of(Map.of("testName", "Haemoglobin", "result", "13.2", "takenOn", tomorrow)));
+
+        assertThat(api.post("/appointments/" + appointmentId + "/record", doctorToken, record).status())
+                .isEqualTo(400);
+        // Nothing was saved, so the visit is still open
+        assertThat(api.get("/appointments/" + appointmentId, patientToken).body().get("status"))
+                .isEqualTo("SCHEDULED");
+    }
+
+    @Test
     void aCancelledVisitCantHaveARecord() {
         api.post("/appointments/" + appointmentId + "/cancel", patientToken, Map.of());
 
