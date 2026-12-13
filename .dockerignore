@@ -1,5 +1,6 @@
 # Never copy secrets into an image
 .env
+.env.cloud
 
 # Build output and tooling the image doesn't need
 target/

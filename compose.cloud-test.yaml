@@ -1,0 +1,16 @@
+# Runs the online ("cloud") version on your laptop, squeezed to the size of
+# Render's free server, so we find out before deploying whether it fits.
+#   docker compose -f compose.cloud-test.yaml up --build
+# It talks to Neon and Gemini on the internet, not to your local database or Ollama.
+services:
+  app-cloud:
+    build: .
+    image: ehealth-app
+    container_name: ehealth-app-cloud
+    env_file: .env.cloud
+    # Render's free plan: 512 MB of memory and a tenth of one CPU
+    mem_limit: 512m
+    memswap_limit: 512m
+    cpus: 0.1
+    ports:
+      - "8081:8080"

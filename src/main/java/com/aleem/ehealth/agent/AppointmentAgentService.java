@@ -1,5 +1,6 @@
 package com.aleem.ehealth.agent;
 
+import com.aleem.ehealth.common.AiCalls;
 import com.aleem.ehealth.appointment.ClinicHours;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -115,12 +116,12 @@ public class AppointmentAgentService {
     // Spring AI runs the loop: whenever the model asks for a tool, it calls our
     // Java method and sends the result back, until the model writes its answer
     private String ask(String userText, LocalDate today, AppointmentAgentTools tools) {
-        String reply = chatClient.prompt()
+        String reply = AiCalls.withRetry("Booking agent", () -> chatClient.prompt()
                 .system(systemPrompt(today))
                 .user(userText)
                 .tools(tools)
                 .call()
-                .content();
+                .content());
         return reply == null ? "" : reply.strip();
     }
 

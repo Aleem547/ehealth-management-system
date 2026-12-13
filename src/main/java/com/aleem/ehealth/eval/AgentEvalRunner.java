@@ -72,7 +72,7 @@ public class AgentEvalRunner implements ApplicationRunner {
                            @Value("${app.eval.patient-email}") String patientEmail,
                            // Optional: "G03" or "G03,G05" runs only those tasks
                            @Value("${app.eval.only:}") String only,
-                           @Value("${spring.ai.ollama.chat.model}") String model) {
+                           @Value("${app.ai.model-name}") String model) {
         this.toolsFactory = toolsFactory;
         this.agentService = agentService;
         this.jdbc = jdbc;

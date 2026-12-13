@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Inter_Tight, JetBrains_Mono } from "next/font/google";
 import { AppFrame } from "@/components/AppFrame";
+import { ServerWake } from "@/components/ServerWake";
 import { AuthProvider } from "@/lib/auth";
 import "./globals.css";
 
@@ -26,6 +27,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body className="min-h-screen font-sans text-ink antialiased">
+        <ServerWake />
         <AuthProvider>
           <AppFrame>{children}</AppFrame>
         </AuthProvider>

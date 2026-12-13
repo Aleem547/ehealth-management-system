@@ -54,7 +54,7 @@ public class AssistantEvalRunner implements ApplicationRunner {
                                @Value("${app.eval.runs}") int runs,
                                @Value("${app.eval.assistant-cases}") Path casesFile,
                                @Value("${app.eval.report-dir}") Path reportDir,
-                               @Value("${spring.ai.ollama.chat.model}") String model) {
+                               @Value("${app.ai.model-name}") String model) {
         this.assistant = assistant;
         this.knowledgeBase = knowledgeBase;
         this.jsonMapper = jsonMapper;

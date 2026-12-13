@@ -1,5 +1,6 @@
 package com.aleem.ehealth.assistant;
 
+import com.aleem.ehealth.common.AiCalls;
 import com.aleem.ehealth.knowledge.KnowledgeBaseRepository;
 import com.aleem.ehealth.knowledge.RetrievedChunk;
 import org.slf4j.Logger;
@@ -21,9 +22,6 @@ import java.util.regex.Pattern;
 public class AssistantService {
 
     private static final Logger log = LoggerFactory.getLogger(AssistantService.class);
-
-    // nomic-embed-text expects this label on questions (documents get "search_document: ")
-    static final String QUERY_PREFIX = "search_query: ";
 
     public static final String NO_ANSWER =
             "I couldn't find this in the hospital's documents. Please ask at the front desk.";
@@ -78,17 +76,22 @@ public class AssistantService {
     private final ChatClient chatClient;
     private final int topK;
     private final double minSimilarity;
+    // A label put in front of each question, for embedding models trained with one
+    // (see app.knowledge.query-prefix). Empty for models that don't use it.
+    private final String queryPrefix;
 
     public AssistantService(EmbeddingModel embeddingModel,
                             KnowledgeBaseRepository knowledgeBase,
                             ChatClient.Builder chatClientBuilder,
                             @Value("${app.assistant.top-k}") int topK,
-                            @Value("${app.assistant.min-similarity}") double minSimilarity) {
+                            @Value("${app.assistant.min-similarity}") double minSimilarity,
+                            @Value("${app.knowledge.query-prefix:}") String queryPrefix) {
         this.embeddingModel = embeddingModel;
         this.knowledgeBase = knowledgeBase;
         this.chatClient = chatClientBuilder.build();
         this.topK = topK;
         this.minSimilarity = minSimilarity;
+        this.queryPrefix = queryPrefix;
     }
 
     public AskResponse ask(String question) {
@@ -108,11 +111,11 @@ public class AssistantService {
             return new AskResponse(NO_ANSWER, false, List.of());
         }
 
-        String answer = chatClient.prompt()
+        String answer = AiCalls.withRetry("Hospital assistant", () -> chatClient.prompt()
                 .system(SYSTEM_PROMPT)
                 .user(buildUserMessage(question, relevant))
                 .call()
-                .content();
+                .content());
 
         return toResponse(answer, relevant);
     }
@@ -120,7 +123,7 @@ public class AssistantService {
     // The top-k chunks closest in meaning to the question, before the threshold.
     // Public so the evaluation can score the search on its own.
     public List<RetrievedChunk> retrieve(String question) {
-        float[] questionVector = embeddingModel.embed(QUERY_PREFIX + question);
+        float[] questionVector = AiCalls.withRetry("Question embedding", () -> embeddingModel.embed(queryPrefix + question));
         return knowledgeBase.findMostSimilar(questionVector, topK);
     }
 

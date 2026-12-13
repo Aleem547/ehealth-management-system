@@ -60,7 +60,7 @@ public class RouterEvalRunner implements ApplicationRunner {
                             Clock clock,
                             @Value("${app.eval.router-cases}") Path casesFile,
                             @Value("${app.eval.report-dir}") Path reportDir,
-                            @Value("${spring.ai.ollama.chat.model}") String model) {
+                            @Value("${app.ai.model-name}") String model) {
         this.router = router;
         this.jsonMapper = jsonMapper;
         this.context = context;

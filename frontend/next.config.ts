@@ -10,7 +10,11 @@ const nextConfig: NextConfig = {
   // The browser calls /api/... on this site, and Next.js forwards it to the backend.
   // To the browser it is all one site, so the backend needs no CORS rules.
   async rewrites() {
-    return [{ source: "/api/:path*", destination: `${backendUrl}/api/:path*` }];
+    return [
+      { source: "/api/:path*", destination: `${backendUrl}/api/:path*` },
+      // Lets the site check whether the backend is awake (see components/ServerWake.tsx)
+      { source: "/healthz", destination: `${backendUrl}/actuator/health` },
+    ];
   },
   experimental: {
     // The local AI model can take a few minutes on a CPU, especially on its first

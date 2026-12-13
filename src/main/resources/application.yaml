@@ -26,6 +26,18 @@ spring:
         max-page-size: 100
 
   ai:
+    # Two AI providers are on the classpath. Locally we use Ollama;
+    # the "cloud" profile switches both to Google Gemini.
+    model:
+      chat: ollama
+      embedding: ollama
+    google:
+      genai:
+        # Gemini is only used by the cloud profile, but Spring AI checks its connection
+        # settings on every startup. Locally there is no key, so a placeholder stands in.
+        api-key: ${GEMINI_API_KEY:not-used-locally}
+        embedding:
+          api-key: ${GEMINI_API_KEY:not-used-locally}
     ollama:
       # In Docker this is replaced by SPRING_AI_OLLAMA_BASE_URL (see compose.yaml)
       base-url: http://localhost:11434
@@ -40,7 +52,14 @@ spring:
         # We download models ourselves with "ollama pull", never on app startup
         pull-model-strategy: never
 
+# Gemini's text embeddings are switched by their own key, which YAML can't nest
+# under "embedding: ollama" above, so it is written out in full here.
+spring.ai.model.embedding.text: none
+
 app:
+  ai:
+    # The model name written into eval reports
+    model-name: ${spring.ai.ollama.chat.model}
   admin:
     email: ${ADMIN_EMAIL}
     password: ${ADMIN_PASSWORD}
@@ -51,6 +70,10 @@ app:
   knowledge:
     # Read, chunk and embed the documents in src/main/resources/documents on startup
     ingest-on-startup: true
+    # nomic-embed-text was trained with these labels in front of documents and questions.
+    # Gemini doesn't use them, so the cloud profile sets both to empty.
+    document-prefix: "search_document: "
+    query-prefix: "search_query: "
   assistant:
     # How many chunks to send to the model with each question
     top-k: 4

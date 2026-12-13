@@ -1,0 +1,73 @@
+# Loaded only with the "cloud" profile (SPRING_PROFILES_ACTIVE=cloud), on top of application.yaml.
+# Used for the free online demo: Neon for the database, Google Gemini for the AI,
+# and a small Render server with 512 MB of memory. Every secret comes from an
+# environment variable set in the host's dashboard, never from this file.
+spring:
+  config:
+    # On your laptop (evals, testing) the settings come from .env.cloud.
+    # On Render the file doesn't exist and the Environment tab provides them instead.
+    import: optional:file:.env.cloud[.properties]
+
+  datasource:
+    # Neon gives a URL like postgresql://host/db; written here as jdbc:postgresql://host/db?sslmode=require
+    url: ${DB_URL}
+    username: ${DB_USERNAME}
+    password: ${DB_PASSWORD}
+    hikari:
+      # The free plans allow few connections, and one small server needs only a handful
+      maximum-pool-size: 4
+      minimum-idle: 1
+      # Neon sleeps when idle and needs a moment to wake up
+      # In milliseconds: Hikari's settings don't accept "30s"
+      connection-timeout: 30000
+
+  ai:
+    model:
+      chat: google-genai
+      embedding: none
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY}
+        chat:
+          # A free-tier model; can be swapped without rebuilding
+          model: ${GEMINI_CHAT_MODEL:gemini-3.5-flash-lite}
+          temperature: 0.2
+        embedding:
+          api-key: ${GEMINI_API_KEY}
+          text:
+            model: ${GEMINI_EMBEDDING_MODEL:gemini-embedding-001}
+            # The knowledge_base table stores 768 numbers per chunk (V4 migration)
+            dimensions: 768
+
+# Gemini's text embeddings, written out in full for the same reason as in application.yaml
+spring.ai.model.embedding.text: google-genai
+
+server:
+  # Render sits in front of the app and forwards requests; trust its X-Forwarded headers
+  forward-headers-strategy: framework
+  tomcat:
+    threads:
+      # A demo needs few threads, and each one costs memory
+      max: 20
+
+app:
+  ai:
+    model-name: ${spring.ai.google.genai.chat.model}
+  knowledge:
+    # Gemini doesn't use nomic's labels
+    document-prefix: ""
+    query-prefix: ""
+  assistant:
+    # Gemini's similarity scores sit on a different scale than nomic's,
+    # so this is measured again with the eval and can be tuned without a rebuild
+    min-similarity: ${MIN_SIMILARITY:0.65}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        # Online, only the health check is public. No Prometheus metrics.
+        include: health
+  endpoint:
+    health:
+      show-details: never
